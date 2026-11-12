@@ -56,6 +56,9 @@ configurations {
 def ffTestFilter = System.getProperty('ff.test.filter', System.getenv('FF_TEST_FILTER') ?: 'all')
 def ffSmoke = System.getenv('FF_SMOKE') ?: System.getProperty('freezefactory.smoke', 'false')
 def ffExpectJade = System.getenv('FF_EXPECT_JADE') ?: '0'
+def ffCompatMod = System.getProperty('ff.compat.mod', System.getenv('FF_COMPAT_MOD') ?: '')
+def ffCompatModsDir = System.getProperty('ff.compat.modsDir', System.getenv('FF_COMPAT_MODS_DIR') ?: '')
+def ffCompatNoFF = System.getProperty('ff.compat.noFF', System.getenv('FF_COMPAT_NO_FF') ?: '0')
 
 neoForge {
     version = project.neo_version
@@ -85,17 +88,21 @@ neoForge {
             gameDirectory = project.file('run/gametest')
         }
 
-        // compat 骨架（scripts/compat.sh 调用；COMPAT-TESTS 任务细化）
+        // compat 无头 GameTest（scripts/compat.sh 调用；PLAN §8.3）
         compatGameTestServer {
             type = 'gameTestServer'
+            sourceSet = sourceSets.compatTest
+            if (ffCompatNoFF == '1') {
+                loadedMods = []
+            }
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
             systemProperty 'ff.test.filter', 'compat'
-            systemProperty 'ff.compat.mod', System.getenv('FF_COMPAT_MOD') ?: ''
-            systemProperty 'ff.compat.modsDir', System.getenv('FF_COMPAT_MODS_DIR') ?: ''
-            systemProperty 'ff.compat.noFF', System.getenv('FF_COMPAT_NO_FF') ?: '0'
-            environment 'FF_COMPAT_MOD', System.getenv('FF_COMPAT_MOD') ?: ''
-            environment 'FF_COMPAT_MODS_DIR', System.getenv('FF_COMPAT_MODS_DIR') ?: ''
-            environment 'FF_COMPAT_NO_FF', System.getenv('FF_COMPAT_NO_FF') ?: '0'
+            systemProperty 'ff.compat.mod', ffCompatMod
+            systemProperty 'ff.compat.modsDir', ffCompatModsDir
+            systemProperty 'ff.compat.noFF', ffCompatNoFF
+            environment 'FF_COMPAT_MOD', ffCompatMod
+            environment 'FF_COMPAT_MODS_DIR', ffCompatModsDir
+            environment 'FF_COMPAT_NO_FF', ffCompatNoFF
             gameDirectory = project.file('run/compat')
         }
 
@@ -123,6 +130,26 @@ dependencies {
     // Jade 软依赖：编译期可见，运行期（client/gametest）本地加载
     compileOnly "maven.modrinth:jade:${jade_version}"
     localRuntime "maven.modrinth:jade:${jade_version}"
+
+    // scripts/compat.sh 通过 FF_COMPAT_MODS_DIR 传入单模组及必选前置 jar；通过 compatTestRuntimeOnly 注入（InDevJarLocator），避免与 run/compat/mods 重复加载
+    if (ffCompatModsDir && file(ffCompatModsDir).isDirectory()) {
+        compatTestRuntimeOnly fileTree(dir: ffCompatModsDir, include: ['*.jar'])
+    }
+}
+
+tasks.named('runCompatGameTestServer').configure {
+    doFirst {
+        def compatModsFolder = project.file('run/compat/mods')
+        if (compatModsFolder.isDirectory()) {
+            project.delete(project.fileTree(dir: compatModsFolder, include: ['*.jar']))
+        }
+    }
+}
+
+tasks.register('compatGameTestServer') {
+    group = 'neoforge'
+    description = 'Alias for runCompatGameTestServer invoked by scripts/compat.sh'
+    dependsOn 'runCompatGameTestServer'
 }
 
 tasks.withType(JavaCompile).configureEach {
