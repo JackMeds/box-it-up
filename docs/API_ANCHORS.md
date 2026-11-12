@@ -275,3 +275,14 @@
 | `org.spongepowered.asm.mixin.MixinEnvironment` | `mc-neoforge/org/spongepowered/asm/mixin/MixinEnvironment.java` | `public static enum CompatibilityLevel; JAVA_25(25, Opcodes.V25; return JavaVersion.current() >= JavaVersion.JAVA_25 && ASM.isAtLeastVersion(9, 8);` | mixins json `compatibilityLevel: JAVA_25`（运行时 ASM 9.9.1 满足） |
 | `net.minecraft.client.gui.Gui` | `mc-neoforge/net/minecraft/client/gui/Gui.java` | `public class Gui; public @Nullable Screen screen(); public @Nullable Overlay overlay()` | 26.3 当前 screen/overlay 已移至 Minecraft#gui（smoke 钩子：overlay==null && screen!=null 即进入主界面；不 import，仅链式调用） |
 | `net.minecraft.client.Minecraft` | `mc-neoforge/net/minecraft/client/Minecraft.java` | `public final Gui gui;` | smoke 钩子访问 gui.screen()/gui.overlay() |
+
+## COMPAT-TESTS 追加锚点（2026-11-13，仅追加）
+
+| FQCN | .ref相对路径 | 关键签名 | 用途 |
+|---|---|---|---|
+| `net.minecraft.gametest.framework.GameTestException` | `mc-neoforge/net/minecraft/gametest/framework/GameTestException.java` | `public abstract class GameTestException extends RuntimeException; public abstract Component getDescription()` | GameTest 断言异常基类 |
+| `net.minecraft.gametest.framework.GameTestListener` | `mc-neoforge/net/minecraft/gametest/framework/GameTestListener.java` | `public interface GameTestListener; void testStructureLoaded(GameTestInfo testInfo); void testPassed(GameTestInfo testInfo, GameTestRunner runner); void testFailed(GameTestInfo testInfo, GameTestRunner runner); void testAddedForRerun(GameTestInfo original, GameTestInfo copy, GameTestRunner runner)` | GameTest 生命周期回调接口 |
+| `net.minecraft.gametest.framework.GameTestRunner` | `mc-neoforge/net/minecraft/gametest/framework/GameTestRunner.java` | `public class GameTestRunner; public List<GameTestInfo> getTestInfos(); public void start(); public void stop()` | GameTest 批次运行器 |
+| `net.minecraft.world.level.block.HopperBlock` | `mc-neoforge/net/minecraft/world/level/block/HopperBlock.java` | `public class HopperBlock extends BaseEntityBlock; public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING_HOPPER; public static final BooleanProperty ENABLED = BlockStateProperties.ENABLED` | 原版漏斗方块（Copper Hopper 亦继承此类） |
+| `net.minecraft.world.level.block.RepeaterBlock` | `mc-neoforge/net/minecraft/world/level/block/RepeaterBlock.java` | `public class RepeaterBlock extends DiodeBlock; public static final BooleanProperty LOCKED = BlockStateProperties.LOCKED; public static final IntegerProperty DELAY = BlockStateProperties.DELAY` | 原版红石中继器方块 |
+| `net.minecraft.world.level.block.entity.ChestBlockEntity` | `mc-neoforge/net/minecraft/world/level/block/entity/ChestBlockEntity.java` | `public class ChestBlockEntity extends RandomizableContainerBlockEntity implements LidBlockEntity` | 原版箱子方块实体 |
