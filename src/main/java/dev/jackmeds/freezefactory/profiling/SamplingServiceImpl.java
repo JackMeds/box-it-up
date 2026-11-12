@@ -6,6 +6,7 @@ import dev.jackmeds.freezefactory.api.ResourceCounts;
 import dev.jackmeds.freezefactory.api.SamplingService;
 import dev.jackmeds.freezefactory.api.SamplingSession;
 import dev.jackmeds.freezefactory.api.SealBox;
+import dev.jackmeds.freezefactory.server.IsolationGuard;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -33,6 +34,11 @@ public final class SamplingServiceImpl implements SamplingService {
     public Map<ItemResource, Long> takeSnapshot(ServerLevel level, SealBox box) {
         Objects.requireNonNull(level, "level");
         Objects.requireNonNull(box, "box");
+        // #49: the box's own null-face reads must not be refused by the isolation capability guard.
+        return IsolationGuard.withInternalSnapshot(() -> snapshotMembers(level, box));
+    }
+
+    private static Map<ItemResource, Long> snapshotMembers(ServerLevel level, SealBox box) {
 
         Map<ItemResource, Long> counts = new LinkedHashMap<>();
         for (BlockPos cursor : box.allPositions()) {

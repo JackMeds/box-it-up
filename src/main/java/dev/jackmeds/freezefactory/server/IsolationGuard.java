@@ -2,6 +2,7 @@ package dev.jackmeds.freezefactory.server;
 
 import dev.jackmeds.freezefactory.api.SealBox;
 import dev.jackmeds.freezefactory.api.SealDataAccess;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
@@ -27,6 +28,24 @@ public final class IsolationGuard {
 
     static boolean isBypassed() {
         return BYPASS.get();
+    }
+
+    /**
+     * Set only while the box's own sampling snapshot (§2.5.2) reads in-box handlers through the {@code null} face, so
+     * non-{@code Container} modded inventories are still counted. External {@code null}-face queries are unaffected,
+     * because the flag is thread-local and scoped to {@link #withInternalSnapshot}.
+     */
+    private static final ThreadLocal<Boolean> INTERNAL_SNAPSHOT = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
+    /** Runs {@code action} with the internal-snapshot {@code null}-face allowance enabled (re-entrant safe). */
+    public static <T> T withInternalSnapshot(Supplier<T> action) {
+        boolean previous = INTERNAL_SNAPSHOT.get();
+        INTERNAL_SNAPSHOT.set(Boolean.TRUE);
+        try {
+            return action.get();
+        } finally {
+            INTERNAL_SNAPSHOT.set(previous);
+        }
     }
 
     /** Loaded chunk containing {@code pos}, without loading or blocking. */
@@ -82,6 +101,9 @@ public final class IsolationGuard {
      */
     public static boolean blocksCapability(Level level, BlockPos pos, @Nullable Object context) {
         if (isBypassed()) {
+            return false;
+        }
+        if (context == null && INTERNAL_SNAPSHOT.get()) {
             return false;
         }
         if (context instanceof Direction side) {

@@ -1,8 +1,16 @@
 package dev.jackmeds.freezefactory.core;
 
+import dev.jackmeds.freezefactory.api.BlackBoxExecutor;
+import dev.jackmeds.freezefactory.api.FFConfig;
 import dev.jackmeds.freezefactory.api.FFLang;
 import dev.jackmeds.freezefactory.api.FFServices;
+import dev.jackmeds.freezefactory.api.PortLedgerAccess;
+import dev.jackmeds.freezefactory.api.Recipe;
 import dev.jackmeds.freezefactory.api.RejectDiagnostic;
+import dev.jackmeds.freezefactory.api.RejectReason;
+import dev.jackmeds.freezefactory.api.SamplingService;
+import dev.jackmeds.freezefactory.api.SamplingSession;
+import dev.jackmeds.freezefactory.api.SamplingStepResult;
 import dev.jackmeds.freezefactory.api.SealBox;
 import dev.jackmeds.freezefactory.api.SealControl;
 import dev.jackmeds.freezefactory.api.SealDataAccess;
@@ -15,23 +23,47 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
 
 /**
- * Controller block entity — S0 minimal real implementation (S2 adds the state machine ticker, §2.8.3).
+ * Controller block entity: drives the §2.2 state machine (S2, §2.8.3).
  * <ul>
- *   <li>Activation: if the box is isolated (PREWARM/SAMPLING/SEALED) → cancel / unseal losslessly; otherwise run
- *       validation (§2.1) and the boundary audit (§2.3) and report the result in chat (D2).</li>
- *   <li>Removal by any means → {@link #preRemoveSideEffects} unseals losslessly (§2.8.4).</li>
- *   <li>Persists the last known state and diagnostic.</li>
+ *   <li>Activation (empty-hand use / redstone rising edge): INACTIVE/REJECTED → AUDIT → PREWARM (or REJECTED);
+ *       PREWARM/SAMPLING/SEALED → cancel / unseal back to INACTIVE.</li>
+ *   <li>The server ticker drives the {@link SamplingSession} (PREWARM/SAMPLING) and the {@link BlackBoxExecutor}
+ *       (SEALED, every {@code pollTicks}) for boxes this controller activated itself ({@link #owned}); boxes whose
+ *       state was written by somebody else are only observed.</li>
+ *   <li>Removal by any means → {@link #preRemoveSideEffects} (plus {@link ControllerBlock}'s
+ *       {@code affectNeighborsAfterRemoval}) unseals losslessly (§2.8.4).</li>
  * </ul>
  */
 public class ControllerBlockEntity extends BlockEntity {
+    /** Progress is re-published at most this often while the phase is unchanged (phase changes publish at once). */
+    static final int PROGRESS_PUBLISH_TICKS = 20;
+
+    private static final String KEY_LAST_STATE = "last_state";
+    private static final String KEY_LAST_DIAGNOSTIC = "last_diagnostic";
+    private static final String KEY_POWERED = "powered";
+    private static final String KEY_OWNED = "owned";
+    private static final String KEY_POLL_COUNTER = "poll_counter";
+    private static final String KEY_EXEC_RECIPE = "executor_recipe";
+    private static final String KEY_EXEC_STATE = "executor_state";
+
     private SealState lastState = SealState.INACTIVE;
     private Optional<RejectDiagnostic> lastDiagnostic = Optional.empty();
+    private boolean powered;
+    /** True while this controller is the driver of its box (it activated it and has not been cancelled since). */
+    private boolean owned;
+    private int pollCounter;
+    private long lastPublishTick;
+
+    private @Nullable SamplingSession session;
+    private @Nullable BlackBoxExecutor executor;
 
     public ControllerBlockEntity(BlockPos worldPosition, BlockState blockState) {
         super(FFRegistry.CONTROLLER_BE.get(), worldPosition, blockState);
@@ -45,39 +77,120 @@ public class ControllerBlockEntity extends BlockEntity {
         return lastDiagnostic;
     }
 
+    public boolean isOwned() {
+        return owned;
+    }
+
     public void setLastResult(SealState state, Optional<RejectDiagnostic> diagnostic) {
-        this.lastState = state;
-        this.lastDiagnostic = diagnostic;
+        if (state != lastState || !diagnostic.equals(lastDiagnostic)) {
+            this.lastState = state;
+            this.lastDiagnostic = diagnostic;
+            setChanged();
+        }
+    }
+
+    // ------------------------------------------------------------------ redstone (§2.2)
+
+    /** Called by {@link ControllerBlock#neighborChanged}; only a false → true transition activates. */
+    void onRedstone(ServerLevel level, boolean signal) {
+        boolean rising = signal && !powered;
+        if (signal != powered) {
+            powered = signal;
+            setChanged();
+        }
+        if (rising) {
+            activate(level, null);
+        }
+    }
+
+    // ------------------------------------------------------------------ activation (§2.2)
+
+    /** Empty-hand right click ({@code player != null}) or redstone rising edge ({@code player == null}). */
+    public void activate(ServerLevel level, @Nullable Player player) {
+        Optional<SealControl> controlOpt = FFServices.control();
+        Optional<SamplingService> samplingOpt = FFServices.sampling();
+        if (controlOpt.isEmpty() || samplingOpt.isEmpty() || FFServices.executorFactory().isEmpty()) {
+            tell(player, Component.translatable(FFLang.CHAT_SERVICE_UNAVAILABLE));
+            return;
+        }
+        SealControl control = controlOpt.get();
+        Optional<SealBox> existing = SealDataAccess.boxByController(level, worldPosition);
+        if (existing.isPresent() && existing.get().state().isIsolated()) {
+            boolean wasSealed = existing.get().state().isFrozen();
+            releaseBox(level, control);
+            setLastResult(SealState.INACTIVE, Optional.empty());
+            tell(player, Component.translatable(wasSealed ? FFLang.CHAT_UNSEALED : FFLang.CHAT_CANCELLED));
+            return;
+        }
+
+        // AUDIT: §2.1 validation, then the §2.3 boundary audit.
+        setLastResult(SealState.AUDIT, Optional.empty());
+        ValidationResult result = control.validateAndCreateBox(level, worldPosition);
+        SealBox box = result.box();
+        if (!result.isOk() || box == null) {
+            RejectDiagnostic diagnostic = result.error() != null ? result.error()
+                    : RejectDiagnostic.of(RejectReason.PORTS_NOT_FOUND);
+            if (box != null) {
+                SealDataAccess.upsert(level, box.withRejection(diagnostic));
+            } else {
+                // No three-point box: drop any stale entry; the diagnostic lives on this BE (ThroughputView reads it).
+                SealDataAccess.remove(level, worldPosition);
+            }
+            reject(player, diagnostic);
+            return;
+        }
+        Optional<RejectDiagnostic> leak = control.auditBoundary(level, box);
+        if (leak.isPresent()) {
+            SealDataAccess.upsert(level, box.withRejection(leak.get()));
+            reject(player, leak.get());
+            return;
+        }
+
+        // Audit passed → PREWARM: fresh ledgers, isolation on, new sampling session.
+        resetLedger(level, box.inputPortPos());
+        resetLedger(level, box.outputPortPos());
+        control.isolate(level, box.withState(SealState.PREWARM).withSamplingProgress(0));
+        session = samplingOpt.get().createSession(box);
+        executor = null;
+        owned = true;
+        pollCounter = 0;
+        lastPublishTick = level.getGameTime();
+        setLastResult(SealState.PREWARM, Optional.empty());
+        setChanged();
+        tell(player, Component.translatable(FFLang.CHAT_AUDIT_PASSED));
+        tell(player, Component.translatable(FFLang.CHAT_PREWARM_STARTED));
+    }
+
+    private void reject(@Nullable Player player, RejectDiagnostic diagnostic) {
+        owned = false;
+        session = null;
+        executor = null;
+        setLastResult(SealState.REJECTED, Optional.of(diagnostic));
+        setChanged();
+        tell(player, rejectionMessage(diagnostic));
+    }
+
+    /** Cancel / unseal: unfreeze first (#46), then deisolate, then drop the entry and all runtime state. */
+    private void releaseBox(ServerLevel level, SealControl control) {
+        control.unfreeze(level, worldPosition);
+        control.deisolate(level, worldPosition);
+        SealDataAccess.remove(level, worldPosition);
+        owned = false;
+        session = null;
+        executor = null;
+        pollCounter = 0;
         setChanged();
     }
 
-    /** Empty-hand right click / redstone rising edge (§2.2). */
-    public void activate(ServerLevel level, Player player) {
-        Optional<SealControl> control = FFServices.control();
-        if (control.isEmpty()) {
-            player.sendSystemMessage(Component.translatable(FFLang.CHAT_SERVICE_UNAVAILABLE));
-            return;
+    private static void resetLedger(ServerLevel level, BlockPos portPos) {
+        if (level.getBlockEntity(portPos) instanceof PortLedgerAccess port) {
+            port.resetLedger();
         }
-        Optional<SealBox> existing = FFServices.query().boxByController(level, worldPosition);
-        if (existing.isPresent() && existing.get().state().isIsolated()) {
-            boolean wasSealed = existing.get().state().isFrozen();
-            control.get().deisolate(level, worldPosition);
-            SealDataAccess.remove(level, worldPosition);
-            setLastResult(SealState.INACTIVE, Optional.empty());
-            player.sendSystemMessage(Component.translatable(wasSealed ? FFLang.CHAT_UNSEALED : FFLang.CHAT_CANCELLED));
-            return;
-        }
-        ValidationResult result = control.get().validateAndCreateBox(level, worldPosition);
-        Optional<RejectDiagnostic> error = Optional.ofNullable(result.error());
-        if (result.box() != null) {
-            error = control.get().auditBoundary(level, result.box());
-        }
-        if (error.isPresent()) {
-            setLastResult(SealState.REJECTED, error);
-            player.sendSystemMessage(rejectionMessage(error.get()));
-        } else {
-            setLastResult(SealState.AUDIT, Optional.empty());
-            player.sendSystemMessage(Component.translatable(FFLang.CHAT_AUDIT_PASSED));
+    }
+
+    private static void tell(@Nullable Player player, Component message) {
+        if (player != null) {
+            player.sendSystemMessage(message);
         }
     }
 
@@ -95,29 +208,195 @@ public class ControllerBlockEntity extends BlockEntity {
                 Component.translatable(diagnostic.reason().translationKey()), positions);
     }
 
-    @Override
-    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        super.preRemoveSideEffects(pos, state);
+    // ------------------------------------------------------------------ ticker (§2.8.3)
+
+    public static void serverTick(Level level, BlockPos pos, BlockState state, ControllerBlockEntity controller) {
         if (level instanceof ServerLevel serverLevel) {
-            Optional<SealBox> box = FFServices.query().boxByController(serverLevel, pos);
-            if (box.isPresent()) {
-                FFServices.control().ifPresent(c -> c.deisolate(serverLevel, pos));
-                SealDataAccess.remove(serverLevel, pos);
+            controller.tickServer(serverLevel);
+        }
+    }
+
+    private void tickServer(ServerLevel level) {
+        Optional<SealBox> entry = SealDataAccess.boxByController(level, worldPosition);
+        if (entry.isEmpty()) {
+            if (owned || session != null || executor != null) {
+                owned = false;
+                session = null;
+                executor = null;
+                setChanged();
+            }
+            if (lastState.isIsolated()) {
+                setLastResult(SealState.INACTIVE, Optional.empty());
+            }
+            return;
+        }
+        SealBox box = entry.get();
+        if (!owned) {
+            // Somebody else (tests, commands) owns this entry: mirror it, never drive it.
+            mirror(box);
+            return;
+        }
+        switch (box.state()) {
+            case PREWARM, SAMPLING -> tickSampling(level, box);
+            case SEALED -> tickSealed(level, box);
+            default -> {
+                // Unsealed externally (unsealall, reconcile, deisolate): stop driving.
+                owned = false;
+                session = null;
+                executor = null;
+                setChanged();
+                mirror(box);
             }
         }
     }
 
+    private void mirror(SealBox box) {
+        if (box.state() == SealState.REJECTED) {
+            setLastResult(SealState.REJECTED, box.rejectDiagnostic());
+        } else if (box.state() != lastState) {
+            setLastResult(box.state(), Optional.empty());
+        }
+    }
+
+    private void tickSampling(ServerLevel level, SealBox box) {
+        Optional<SealControl> control = FFServices.control();
+        if (session == null) {
+            Optional<SamplingService> sampling = FFServices.sampling();
+            if (sampling.isEmpty()) {
+                return;
+            }
+            // Fresh session (activation or reload): restart the steady-state measurement from PREWARM.
+            session = sampling.get().createSession(box);
+        }
+        SamplingStepResult step = session.tick(level, box);
+        long now = level.getGameTime();
+        switch (step) {
+            case SamplingStepResult.Prewarming prewarming -> publishProgress(level, box, SealState.PREWARM,
+                    prewarming.permille(), now);
+            case SamplingStepResult.Sampling sampling -> publishProgress(level, box, SealState.SAMPLING,
+                    sampling.permille(), now);
+            case SamplingStepResult.Rejected rejected -> {
+                control.ifPresent(c -> {
+                    c.unfreeze(level, worldPosition);
+                    c.deisolate(level, worldPosition);
+                });
+                SealBox current = SealDataAccess.boxByController(level, worldPosition).orElse(box);
+                SealDataAccess.upsert(level, current.withRejection(rejected.diagnostic()));
+                owned = false;
+                session = null;
+                executor = null;
+                setLastResult(SealState.REJECTED, Optional.of(rejected.diagnostic()));
+                setChanged();
+            }
+            case SamplingStepResult.Converged converged -> seal(level, box, converged.recipe(), control);
+        }
+    }
+
+    private void publishProgress(ServerLevel level, SealBox box, SealState phase, int permille, long now) {
+        boolean phaseChanged = box.state() != phase;
+        boolean due = now - lastPublishTick >= PROGRESS_PUBLISH_TICKS && box.samplingProgressPermille() != permille;
+        if (phaseChanged || due) {
+            SealDataAccess.upsert(level, box.withState(phase).withSamplingProgress(permille));
+            lastPublishTick = now;
+            setLastResult(phase, Optional.empty());
+        }
+    }
+
+    private void seal(ServerLevel level, SealBox box, Recipe recipe, Optional<SealControl> control) {
+        Optional<BlackBoxExecutor.Factory> factory = FFServices.executorFactory();
+        if (control.isEmpty() || factory.isEmpty()) {
+            return;
+        }
+        // freeze() rebuilds the SEALED entry from the stored one, so the recipe must be stored first.
+        SealBox withRecipe = box.withRecipe(recipe).withSamplingProgress(1000);
+        SealDataAccess.upsert(level, withRecipe);
+        control.get().freeze(level, withRecipe);
+        executor = factory.get().create(recipe);
+        session = null;
+        pollCounter = 0;
+        setLastResult(SealState.SEALED, Optional.empty());
+        setChanged();
+    }
+
+    private void tickSealed(ServerLevel level, SealBox box) {
+        session = null;
+        if (box.activeRecipe().isEmpty()) {
+            return;
+        }
+        Recipe recipe = box.activeRecipe().get();
+        if (executor == null || !executor.recipe().equals(recipe)) {
+            Optional<BlackBoxExecutor.Factory> factory = FFServices.executorFactory();
+            if (factory.isEmpty()) {
+                return;
+            }
+            executor = factory.get().create(recipe);
+        }
+        setLastResult(SealState.SEALED, Optional.empty());
+        if (++pollCounter >= Math.max(1, FFConfig.pollTicks())) {
+            pollCounter = 0;
+            if (executor.tickPoll(level, box, level.getGameTime())) {
+                setChanged();
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ removal (§2.8.4)
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (level instanceof ServerLevel serverLevel) {
+            unsealRemoved(serverLevel, pos);
+        }
+        owned = false;
+        session = null;
+        executor = null;
+    }
+
+    /** Lossless unseal of the box keyed by {@code pos} (idempotent): unfreeze → deisolate → remove entry. */
+    static void unsealRemoved(ServerLevel level, BlockPos pos) {
+        if (SealDataAccess.boxByController(level, pos).isEmpty()) {
+            return;
+        }
+        FFServices.control().ifPresent(c -> {
+            c.unfreeze(level, pos);
+            c.deisolate(level, pos);
+        });
+        SealDataAccess.remove(level, pos);
+    }
+
+    // ------------------------------------------------------------------ persistence (§2.8.1)
+
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        lastState = input.read("last_state", SealState.CODEC).orElse(SealState.INACTIVE);
-        lastDiagnostic = input.read("last_diagnostic", RejectDiagnostic.CODEC);
+        lastState = input.read(KEY_LAST_STATE, SealState.CODEC).orElse(SealState.INACTIVE);
+        lastDiagnostic = input.read(KEY_LAST_DIAGNOSTIC, RejectDiagnostic.CODEC);
+        powered = input.getBooleanOr(KEY_POWERED, false);
+        owned = input.getBooleanOr(KEY_OWNED, false);
+        pollCounter = Math.max(0, input.getIntOr(KEY_POLL_COUNTER, 0));
+        session = null;
+        executor = null;
+        Optional<Recipe> recipe = input.read(KEY_EXEC_RECIPE, Recipe.CODEC);
+        Optional<BlackBoxExecutor.Factory> factory = FFServices.executorFactory();
+        if (recipe.isPresent() && factory.isPresent()) {
+            BlackBoxExecutor restored = factory.get().create(recipe.get());
+            input.child(KEY_EXEC_STATE).ifPresent(restored::loadState);
+            executor = restored;
+        }
     }
 
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
-        output.store("last_state", SealState.CODEC, lastState);
-        lastDiagnostic.ifPresent(d -> output.store("last_diagnostic", RejectDiagnostic.CODEC, d));
+        output.store(KEY_LAST_STATE, SealState.CODEC, lastState);
+        lastDiagnostic.ifPresent(d -> output.store(KEY_LAST_DIAGNOSTIC, RejectDiagnostic.CODEC, d));
+        output.putBoolean(KEY_POWERED, powered);
+        output.putBoolean(KEY_OWNED, owned);
+        output.putInt(KEY_POLL_COUNTER, pollCounter);
+        if (executor != null) {
+            output.store(KEY_EXEC_RECIPE, Recipe.CODEC, executor.recipe());
+            executor.saveState(output.child(KEY_EXEC_STATE));
+        }
     }
 }
