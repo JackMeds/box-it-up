@@ -1,0 +1,1 @@
+FF_TEST_FILTER=all ./gradlew runGameTestServer -Dff.test.filter=all --no-daemon && scripts/smoke-client.sh
