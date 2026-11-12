@@ -1,0 +1,4 @@
+src/main/java/dev/jackmeds/freezefactory/**
+src/main/resources/META-INF/**
+src/main/resources/freezefactory.*.mixins.json
+README.md

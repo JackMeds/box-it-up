@@ -9,7 +9,11 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ComparatorBlock;
+import net.minecraft.world.level.block.CrafterBlock;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -65,16 +69,18 @@ final class BoundaryAudit {
                 || level.getCapability(Capabilities.Energy.BLOCK, outer, towardBox) != null)) {
             return true;
         }
-        // ② vanilla hopper / dropper / dispenser / crafter pointing into the box (incl. a hopper right below pulling up)
-        if (outerState.is(Blocks.HOPPER)) {
+        // ② hopper / dropper / dispenser / crafter (vanilla or any modded subclass, e.g. copper hoppers) pointing into
+        //    the box, incl. a hopper right below pulling up
+        Block outerBlock = outerState.getBlock();
+        if (outerBlock instanceof HopperBlock && outerState.hasProperty(BlockStateProperties.FACING_HOPPER)) {
             if (outerState.getValue(BlockStateProperties.FACING_HOPPER) == towardBox || out == Direction.DOWN) {
                 return true;
             }
-        } else if (outerState.is(Blocks.DROPPER) || outerState.is(Blocks.DISPENSER)) {
+        } else if (outerBlock instanceof DispenserBlock && outerState.hasProperty(BlockStateProperties.FACING)) {
             if (outerState.getValue(BlockStateProperties.FACING) == towardBox) {
                 return true;
             }
-        } else if (outerState.is(Blocks.CRAFTER)) {
+        } else if (outerBlock instanceof CrafterBlock && outerState.hasProperty(BlockStateProperties.ORIENTATION)) {
             if (outerState.getValue(BlockStateProperties.ORIENTATION).front() == towardBox) {
                 return true;
             }
@@ -92,6 +98,7 @@ final class BoundaryAudit {
 
     /** Comparator whose FACING points toward the box: it reads {@code pos.relative(FACING)}. */
     private static boolean isComparatorFacing(BlockState state, Direction towardBox) {
-        return state.is(Blocks.COMPARATOR) && state.getValue(BlockStateProperties.HORIZONTAL_FACING) == towardBox;
+        return state.getBlock() instanceof ComparatorBlock && state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)
+                && state.getValue(BlockStateProperties.HORIZONTAL_FACING) == towardBox;
     }
 }
