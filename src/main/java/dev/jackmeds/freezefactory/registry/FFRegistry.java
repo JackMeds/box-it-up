@@ -1,0 +1,121 @@
+package dev.jackmeds.freezefactory.registry;
+
+import dev.jackmeds.freezefactory.api.ChunkSealData;
+import dev.jackmeds.freezefactory.api.ClientSealView;
+import dev.jackmeds.freezefactory.api.FFLang;
+import dev.jackmeds.freezefactory.core.ControllerBlock;
+import dev.jackmeds.freezefactory.core.ControllerBlockEntity;
+import dev.jackmeds.freezefactory.profiling.PortBlock;
+import dev.jackmeds.freezefactory.profiling.PortBlockEntity;
+import java.util.function.Supplier;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.attachment.AttachmentSyncHandler;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.attachment.IAttachmentHolder;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import org.jspecify.annotations.Nullable;
+
+/** Blocks, items, block entity types, chunk attachment, block tag and capabilities (PLAN §1.1 / §2.8.1). */
+public final class FFRegistry {
+    public static final String MODID = FFLang.MODID;
+
+    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
+    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
+    public static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES =
+            DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, MODID);
+
+    /** {@code freezefactory:seal_blacklist} (§2.1.4); entries maintained by S0-MODSCOUT. */
+    public static final TagKey<Block> SEAL_BLACKLIST =
+            TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(MODID, "seal_blacklist"));
+
+    public static final DeferredBlock<ControllerBlock> CONTROLLER = BLOCKS.registerBlock("controller",
+            ControllerBlock::new, p -> p.strength(3.5F, 6.0F).requiresCorrectToolForDrops());
+    public static final DeferredBlock<PortBlock> INPUT_PORT = BLOCKS.registerBlock("input_port",
+            p -> new PortBlock(p, true), p -> p.strength(3.5F, 6.0F).requiresCorrectToolForDrops());
+    public static final DeferredBlock<PortBlock> OUTPUT_PORT = BLOCKS.registerBlock("output_port",
+            p -> new PortBlock(p, false), p -> p.strength(3.5F, 6.0F).requiresCorrectToolForDrops());
+
+    public static final DeferredItem<BlockItem> CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem(CONTROLLER);
+    public static final DeferredItem<BlockItem> INPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(INPUT_PORT);
+    public static final DeferredItem<BlockItem> OUTPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(OUTPUT_PORT);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ControllerBlockEntity>> CONTROLLER_BE =
+            BLOCK_ENTITY_TYPES.register("controller",
+                    () -> new BlockEntityType<>(ControllerBlockEntity::new, CONTROLLER.get()));
+    /** Shared by input_port and output_port ({@link PortBlockEntity#isInputPort()} distinguishes them). */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PortBlockEntity>> PORT_BE =
+            BLOCK_ENTITY_TYPES.register("port",
+                    () -> new BlockEntityType<>(PortBlockEntity::new, INPUT_PORT.get(), OUTPUT_PORT.get()));
+
+    /**
+     * Chunk box registry (§2.8.1–2): persisted with {@link ChunkSealData#MAP_CODEC}, synced to tracking clients with
+     * {@link ChunkSealData#STREAM_CODEC}. The client side of the sync also refreshes {@link ClientSealView}.
+     */
+    public static final AttachmentType<ChunkSealData> SEAL_CHUNK_DATA = AttachmentType
+            .builder(() -> ChunkSealData.EMPTY)
+            .serialize(ChunkSealData.MAP_CODEC)
+            .sync(new SealDataSyncHandler())
+            .build();
+    public static final Supplier<AttachmentType<ChunkSealData>> SEAL_CHUNK_DATA_HOLDER =
+            ATTACHMENT_TYPES.register("seal_chunk_data", () -> SEAL_CHUNK_DATA);
+
+    private FFRegistry() {
+    }
+
+    public static void register(IEventBus modBus) {
+        BLOCKS.register(modBus);
+        ITEMS.register(modBus);
+        BLOCK_ENTITY_TYPES.register(modBus);
+        ATTACHMENT_TYPES.register(modBus);
+        modBus.addListener(FFRegistry::registerCapabilities);
+        modBus.addListener(FFRegistry::buildCreativeTabs);
+    }
+
+    private static void registerCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(Capabilities.Item.BLOCK, PORT_BE.get(), PortBlockEntity::getSidedHandler);
+    }
+
+    private static void buildCreativeTabs(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) {
+            event.accept(CONTROLLER_ITEM.get());
+            event.accept(INPUT_PORT_ITEM.get());
+            event.accept(OUTPUT_PORT_ITEM.get());
+        }
+    }
+
+    /** Stream-codec sync that additionally mirrors every client-side receive into {@link ClientSealView}. */
+    private static final class SealDataSyncHandler implements AttachmentSyncHandler<ChunkSealData> {
+        @Override
+        public void write(RegistryFriendlyByteBuf buf, ChunkSealData attachment, boolean initialSync) {
+            ChunkSealData.STREAM_CODEC.encode(buf, attachment);
+        }
+
+        @Override
+        public ChunkSealData read(IAttachmentHolder holder, RegistryFriendlyByteBuf buf, @Nullable ChunkSealData previousValue) {
+            ChunkSealData data = ChunkSealData.STREAM_CODEC.decode(buf);
+            if (holder instanceof LevelChunk chunk && chunk.getLevel().isClientSide()) {
+                ClientSealView.setCurrentDimension(chunk.getLevel().dimension());
+                ClientSealView.updateClientChunk(chunk.getLevel().dimension(), chunk.getPos(), data);
+            }
+            return data;
+        }
+    }
+}

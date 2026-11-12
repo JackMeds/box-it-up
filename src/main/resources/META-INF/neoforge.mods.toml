@@ -1,0 +1,39 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="freezefactory"
+version="0.1.0"
+displayName="Freeze Factory"
+authors="jackmeds"
+description='''
+Freeze a stable single-chunk production line into a transactional black box.
+'''
+
+[[mixins]]
+config="freezefactory.common.mixins.json"
+
+[[mixins]]
+config="freezefactory.client.mixins.json"
+
+[[dependencies.freezefactory]]
+    modId="neoforge"
+    type="required"
+    versionRange="[26.3.0.102,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.freezefactory]]
+    modId="minecraft"
+    type="required"
+    versionRange="[26.3]"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.freezefactory]]
+    modId="jade"
+    type="optional"
+    versionRange="[26.3,)"
+    ordering="NONE"
+    side="BOTH"

@@ -1,0 +1,10 @@
+# 26.3 额外禁用 API 正则（由 S0-ANCHORS 实查 .ref/ 后生成，供 scripts/api-guard.sh 读取）
+\bResourceLocation\b
+\bDirectionProperty\b
+\bBlockEvent\.BreakEvent\b
+\bRenderHighlightEvent\b
+\bIAttachmentSyncHandler\b
+\bTestFunction\b
+\bnew\s+ChunkPos\s*\([^,)]+\)
+\bRedStoneWireBlock\b
+\bnet\.minecraft\.client\.renderer\.RenderType\b

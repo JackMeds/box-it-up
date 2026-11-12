@@ -1,0 +1,130 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+// Mojang ships Java 25 to end users in 26.3.
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+repositories {
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter {
+            includeGroup 'maven.modrinth'
+        }
+    }
+}
+
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+    compatTest {
+        compileClasspath += sourceSets.main.output + sourceSets.gametest.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.gametest.output + sourceSets.main.runtimeClasspath
+    }
+}
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+    gametestImplementation.extendsFrom implementation
+    gametestRuntimeOnly.extendsFrom runtimeOnly
+    compatTestImplementation.extendsFrom implementation, gametestImplementation
+    compatTestRuntimeOnly.extendsFrom runtimeOnly, gametestRuntimeOnly
+    gametestRuntimeClasspath.extendsFrom localRuntime
+    compatTestRuntimeClasspath.extendsFrom localRuntime
+}
+
+// 环境变量/系统属性转发（Gradle 的 -D 只作用于 Gradle JVM，需显式转发给游戏子进程）
+def ffTestFilter = System.getProperty('ff.test.filter', System.getenv('FF_TEST_FILTER') ?: 'all')
+def ffSmoke = System.getenv('FF_SMOKE') ?: System.getProperty('freezefactory.smoke', 'false')
+def ffExpectJade = System.getenv('FF_EXPECT_JADE') ?: '0'
+
+neoForge {
+    version = project.neo_version
+
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'freezefactory.smoke', (ffSmoke == '1' ? 'true' : ffSmoke)
+            systemProperty 'ff.expect.jade', ffExpectJade
+            environment 'FF_SMOKE', ffSmoke
+            environment 'FF_EXPECT_JADE', ffExpectJade
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        // 无头 GameTest：./gradlew runGameTestServer
+        gameTestServer {
+            type = 'gameTestServer'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'ff.test.filter', ffTestFilter
+            environment 'FF_TEST_FILTER', ffTestFilter
+            gameDirectory = project.file('run/gametest')
+        }
+
+        // compat 骨架（scripts/compat.sh 调用；COMPAT-TESTS 任务细化）
+        compatGameTestServer {
+            type = 'gameTestServer'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'ff.test.filter', 'compat'
+            systemProperty 'ff.compat.mod', System.getenv('FF_COMPAT_MOD') ?: ''
+            systemProperty 'ff.compat.modsDir', System.getenv('FF_COMPAT_MODS_DIR') ?: ''
+            systemProperty 'ff.compat.noFF', System.getenv('FF_COMPAT_NO_FF') ?: '0'
+            environment 'FF_COMPAT_MOD', System.getenv('FF_COMPAT_MOD') ?: ''
+            environment 'FF_COMPAT_MODS_DIR', System.getenv('FF_COMPAT_MODS_DIR') ?: ''
+            environment 'FF_COMPAT_NO_FF', System.getenv('FF_COMPAT_NO_FF') ?: '0'
+            gameDirectory = project.file('run/compat')
+        }
+
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+            sourceSet(sourceSets.gametest)
+            sourceSet(sourceSets.compatTest)
+        }
+    }
+}
+
+neoForge {
+    addModdingDependenciesTo(sourceSets.gametest)
+    addModdingDependenciesTo(sourceSets.compatTest)
+}
+
+dependencies {
+    // Jade 软依赖：编译期可见，运行期（client/gametest）本地加载
+    compileOnly "maven.modrinth:jade:${jade_version}"
+    localRuntime "maven.modrinth:jade:${jade_version}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}

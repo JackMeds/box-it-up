@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "freezefactory:block/controller" }
+  }
+}

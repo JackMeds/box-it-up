@@ -1,0 +1,66 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:beacon",
+    "minecraft:conduit",
+    "minecraft:spawner",
+    "minecraft:trial_spawner",
+    "minecraft:bell",
+    "minecraft:jukebox",
+    "minecraft:sculk_sensor",
+    "minecraft:sculk_shrieker",
+    "minecraft:calibrated_sculk_sensor",
+    {
+      "id": "chunkloaders:single_chunk_loader",
+      "required": false
+    },
+    {
+      "id": "chunkloaders:basic_chunk_loader",
+      "required": false
+    },
+    {
+      "id": "chunkloaders:advanced_chunk_loader",
+      "required": false
+    },
+    {
+      "id": "chunkloaders:ultimate_chunk_loader",
+      "required": false
+    },
+    {
+      "id": "computercraft:computer_normal",
+      "required": false
+    },
+    {
+      "id": "computercraft:computer_advanced",
+      "required": false
+    },
+    {
+      "id": "computercraft:computer_command",
+      "required": false
+    },
+    {
+      "id": "computercraft:turtle_normal",
+      "required": false
+    },
+    {
+      "id": "computercraft:turtle_advanced",
+      "required": false
+    },
+    {
+      "id": "quarryplus:quarry",
+      "required": false
+    },
+    {
+      "id": "quarryplus:adv_quarry",
+      "required": false
+    },
+    {
+      "id": "quarryplus:adv_pump",
+      "required": false
+    },
+    {
+      "id": "quarryplus:breakerplus",
+      "required": false
+    }
+  ]
+}
