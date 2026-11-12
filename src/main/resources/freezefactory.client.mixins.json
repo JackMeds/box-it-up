@@ -3,8 +3,13 @@
   "minVersion": "0.8",
   "package": "dev.jackmeds.freezefactory.mixin.client",
   "compatibilityLevel": "JAVA_25",
-  "client": [],
+  "client": [
+    "BlockEntityRenderDispatcherMixin",
+    "ClientLevelMixin",
+    "SectionCompilerMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "plugin": "dev.jackmeds.freezefactory.client.FFClientMixinPlugin"
 }
