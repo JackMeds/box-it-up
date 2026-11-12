@@ -275,11 +275,7 @@
 | `org.spongepowered.asm.mixin.MixinEnvironment` | `mc-neoforge/org/spongepowered/asm/mixin/MixinEnvironment.java` | `public static enum CompatibilityLevel; JAVA_25(25, Opcodes.V25; return JavaVersion.current() >= JavaVersion.JAVA_25 && ASM.isAtLeastVersion(9, 8);` | mixins json `compatibilityLevel: JAVA_25`（运行时 ASM 9.9.1 满足） |
 | `net.minecraft.client.gui.Gui` | `mc-neoforge/net/minecraft/client/gui/Gui.java` | `public class Gui; public @Nullable Screen screen(); public @Nullable Overlay overlay()` | 26.3 当前 screen/overlay 已移至 Minecraft#gui（smoke 钩子：overlay==null && screen!=null 即进入主界面；不 import，仅链式调用） |
 | `net.minecraft.client.Minecraft` | `mc-neoforge/net/minecraft/client/Minecraft.java` | `public final Gui gui;` | smoke 钩子访问 gui.screen()/gui.overlay() |
-
 ## Track A 追加锚点（2026-11-13，仅追加）
-
-| FQCN | .ref相对路径 | 关键签名 | 用途 |
-|---|---|---|---|
 | `net.minecraft.world.level.LevelReader` | `mc-neoforge/net/minecraft/world/level/LevelReader.java` | `public interface LevelReader extends BlockAndLightGetter, CollisionGetter, SignalGetter, BiomeResolver, ILevelReaderExtension` | FireBlock#getIgniteOdds 参数类型（火焰蔓延保护 Mixin） |
 | `net.neoforged.neoforge.event.level.ChunkEvent` | `mc-neoforge/net/neoforged/neoforge/event/level/ChunkEvent.java` | `public abstract class ChunkEvent<T extends ChunkAccess> extends LevelEvent; public T getChunk(); public static class Load extends ChunkEvent<LevelChunk>` | 区块加载后排队 reconcileChunk（§2.4.6 自愈） |
 | `net.neoforged.neoforge.transfer.item.ContainerOrHandler` | `mc-neoforge/net/neoforged/neoforge/transfer/item/ContainerOrHandler.java` | `public record ContainerOrHandler(; public static final ContainerOrHandler EMPTY = new ContainerOrHandler(null, null);` | 漏斗/投掷器/合成器跨界取放返回 EMPTY（§2.3.2） |
@@ -299,3 +295,5 @@
 | `net.minecraft.world.level.block.state.properties.BlockStateProperties` | `mc-neoforge/net/minecraft/world/level/block/state/properties/BlockStateProperties.java` | `public static final EnumProperty<Direction> FACING_HOPPER; public static final EnumProperty<FrontAndTop> ORIENTATION` | 审计：漏斗朝向 / 合成器朝向 |
 | `net.minecraft.core.FrontAndTop` | `mc-neoforge/net/minecraft/core/FrontAndTop.java` | `public Direction front()` | 合成器输出面 |
 | `net.minecraft.world.level.block.Blocks` | `mc-neoforge/net/minecraft/world/level/block/Blocks.java` | `public static final Block CRAFTER = register(` | 审计：外侧合成器 |
+## Track B 追加锚点（2026-11-13，仅追加）
+| `net.neoforged.neoforge.capabilities.BlockCapability` | `mc-neoforge/net/neoforged/neoforge/capabilities/BlockCapability.java` | `public T getCapability(Level level, BlockPos pos, @Nullable BlockState state, @Nullable BlockEntity blockEntity, C context)` | Track B 快照与端口邻格直连查询 Capability |
