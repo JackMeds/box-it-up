@@ -275,3 +275,9 @@
 | `org.spongepowered.asm.mixin.MixinEnvironment` | `mc-neoforge/org/spongepowered/asm/mixin/MixinEnvironment.java` | `public static enum CompatibilityLevel; JAVA_25(25, Opcodes.V25; return JavaVersion.current() >= JavaVersion.JAVA_25 && ASM.isAtLeastVersion(9, 8);` | mixins json `compatibilityLevel: JAVA_25`（运行时 ASM 9.9.1 满足） |
 | `net.minecraft.client.gui.Gui` | `mc-neoforge/net/minecraft/client/gui/Gui.java` | `public class Gui; public @Nullable Screen screen(); public @Nullable Overlay overlay()` | 26.3 当前 screen/overlay 已移至 Minecraft#gui（smoke 钩子：overlay==null && screen!=null 即进入主界面；不 import，仅链式调用） |
 | `net.minecraft.client.Minecraft` | `mc-neoforge/net/minecraft/client/Minecraft.java` | `public final Gui gui;` | smoke 钩子访问 gui.screen()/gui.overlay() |
+
+## Track B 追加锚点（2026-11-13，仅追加）
+
+| FQCN | .ref相对路径 | 关键签名 | 用途 |
+|---|---|---|---|
+| `net.neoforged.neoforge.capabilities.BlockCapability` | `mc-neoforge/net/neoforged/neoforge/capabilities/BlockCapability.java` | `public T getCapability(Level level, BlockPos pos, @Nullable BlockState state, @Nullable BlockEntity blockEntity, C context)` | Track B 快照与端口邻格直连查询 Capability |

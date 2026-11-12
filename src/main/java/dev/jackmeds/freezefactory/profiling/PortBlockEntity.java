@@ -51,6 +51,7 @@ public class PortBlockEntity extends BlockEntity implements PortLedgerAccess {
     private final ResourceHandler<ItemResource> extractOnlyView = new FaceView(false, true, false);
     private final ResourceHandler<ItemResource> ledgerInsertView = new FaceView(true, false, true);
 
+    private boolean hasTicked;
     private boolean emptyLastTick = true;
     private boolean fullLastTick;
 
@@ -103,17 +104,18 @@ public class PortBlockEntity extends BlockEntity implements PortLedgerAccess {
 
     @Override
     public boolean wasBufferEmptyLastTick() {
-        return emptyLastTick;
+        return hasTicked ? emptyLastTick : computeEmpty();
     }
 
     @Override
     public boolean wasBufferFullLastTick() {
-        return fullLastTick;
+        return hasTicked ? fullLastTick : computeFull();
     }
 
     // ---------------------------------------------------------------- ticking
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, PortBlockEntity port) {
+        port.hasTicked = true;
         port.emptyLastTick = port.computeEmpty();
         port.fullLastTick = port.computeFull();
         if (port.isInputPort() && !port.emptyLastTick) {
@@ -187,6 +189,8 @@ public class PortBlockEntity extends BlockEntity implements PortLedgerAccess {
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         buffer.deserialize(input.childOrEmpty("buffer"));
+        emptyLastTick = computeEmpty();
+        fullLastTick = computeFull();
         ledger.counts.clear();
         input.read("ledger", ResourceCounts.CODEC).ifPresent(ledger.counts::putAll);
     }
