@@ -16,3 +16,7 @@
 - `scripts/accept.sh`、`scripts/scope-check.sh`（支持 `stage0-cr1` 基准与 `compat-tests-frozen` 独立对比）
 - `src/main/resources/data/freezefactory/tags/block/seal_blacklist.json`（新增已核实的无线/采掘/空间方块可选黑名单项）
 - 解冻 `src/compatTest/` 供独立 `COMPAT-TESTS` 会话编写 29 模组全量无头测试，验收通过后重新打 `compat-tests-frozen` 标签锁死。
+
+## 3. CR-1 Addendum (`MOD_SELF_CRASH` 剔除与测试集 API 修正授权)
+- `enhanced-quarries` 在不加载 FreezeFactory 的基线运行（`FF_COMPAT_NO_FF=1`）中同样触发 `ModLoadingCrashException: The registry is not registered yet`，按 `PLAN.md` §8.3 判定为 `MOD_SELF_CRASH` 并从 `scripts/compat-mods.conf` 激活运行矩阵中剔除（保留 `seal_blacklist.json` 条目与 `docs/COMPAT_MODS.md` 记录，有效运行矩阵为 **28 个模组**）。
+- 授权独立测试会话修正 `src/compatTest/` 中新编写用例的 9 处模组 API / 相对坐标误用（严禁弱化 FreezeFactory 断言），并通过 `scripts/accept.sh COMPAT-TESTS` 重新锁死 `compat-tests-frozen`。
