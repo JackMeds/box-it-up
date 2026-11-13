@@ -1,95 +1,117 @@
-# FreezeFactory 第三方模组兼容矩阵（26.3 NeoForge 实查）
+# FreezeFactory 第三方模组兼容矩阵（26.3 NeoForge 实查 — 29 模组全覆盖）
 
-> 核实日期：2026-11-12  
+> 核实日期：2026-11-13  
 > 环境基准：Minecraft 26.3, NeoForge 26.3.0.102, Java 25  
-> 数据来源：Modrinth API (`https://api.modrinth.com/v2/`)、CurseForge 实查  
+> 数据来源：Modrinth API v2、官方 GitHub 仓库源码编译（`BUILDER-GIT`）、`run/compat-jars/`（43 个已校验 jar）
 
 ---
 
-## 1. 核心兼容矩阵模组（§8.1）
+## 1. 全量 29 模组无头自动化兼容矩阵（`scripts/compat-mods.conf`）
 
-| 模组名 | Slug | 26.3 版本号 | Modrinth Version ID | Maven 坐标 | jar 直链 URL | 渠道 | 必选前置依赖及坐标 | 核实日期 | 测试方式 | 备注 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Jade | `jade` | `26.3.5+neoforge` | `dVB8U7Td` | `maven.modrinth:jade:dVB8U7Td` | [下载 jar](https://cdn.modrinth.com/data/nvQzSEkH/versions/dVB8U7Td/Jade-mc26.3-NeoForge-26.3.5.jar) | release | 无 | 2026-11-12 | MANUAL/AUTO | 封存诊断信息展示 |
-| Pipez | `pipez` | `neoforge-1.2.33+26.3` | `KN2n3Uvm` | `maven.modrinth:pipez:KN2n3Uvm` | [下载 jar](https://cdn.modrinth.com/data/iRmWy6ga/versions/KN2n3Uvm/pipez-neoforge-1.2.33%2B26.3.jar) | beta | 无 | 2026-11-12 | AUTO | P1接代理口/P2跨界泄漏审计 |
-| Sophisticated Storage | `sophisticated-storage` | `26.3-1.5.131.2227` | `jZ1BOhdq` | `maven.modrinth:sophisticated-storage:jZ1BOhdq` | [下载 jar](https://cdn.modrinth.com/data/hMlaZH8f/versions/jZ1BOhdq/sophisticatedstorage-26.3-1.5.131.2227.jar) | release | `sophisticated-core` (`maven.modrinth:sophisticated-core:JDugiNxA`) | 2026-11-12 | MANUAL | 盒内压缩升级 |
-| Easy Villagers | `easy-villagers` | `neoforge-1.1.49+26.3` | `OrdSOsKe` | `maven.modrinth:easy-villagers:OrdSOsKe` | [下载 jar](https://cdn.modrinth.com/data/Kaov2qgi/versions/OrdSOsKe/easy-villagers-neoforge-1.1.49%2B26.3.jar) | release | 无 | 2026-11-12 | MANUAL | 盒内无输入产出型农夫方块 |
-| Trash Cans | `trash-cans` | `1.1.2a-neoforge-mc26.3` | `yiqBCJrl` | `maven.modrinth:trash-cans:yiqBCJrl` | [下载 jar](https://cdn.modrinth.com/data/4QrnfueM/versions/yiqBCJrl/trashcans-1.1.2a-neoforge-mc26.3.jar) | release | `supermartijn642s-core-lib` (`vAR7QKK7`), `supermartijn642s-config-lib` (`FWhB6iGJ`) | 2026-11-12 | AUTO | 只进不出垃圾桶 |
-| Powah | `powah` | `9.0.0-alpha-neoforge` | `1vM3AToD` | `maven.modrinth:powah:1vM3AToD` | [下载 jar](https://cdn.modrinth.com/data/KZO4S4DO/versions/1vM3AToD/Powah-9.0.0-alpha.jar) | alpha | `guideme` (`fDhc3PEw`), `cloth-config` (`GchRXPnb`) | 2026-11-12 | MANUAL/AUTO | 盒内自给自足/FE跨界泄漏 |
-| Applied Energistics 2 | `ae2` | `26.3.1-alpha` | `PDPQ4WfW` | `maven.modrinth:ae2:PDPQ4WfW` | [下载 jar](https://cdn.modrinth.com/data/XxWD5pD3/versions/PDPQ4WfW/appliedenergistics2-26.3.1-alpha.jar) | alpha | `guideme` (`fDhc3PEw`) | 2026-11-12 | MANUAL | 小型ME网络探索性测试 |
-| CC: Tweaked | `cc-tweaked` | `1.121.0` | `RcP8ANFt` | `maven.modrinth:cc-tweaked:RcP8ANFt` | [下载 jar](https://cdn.modrinth.com/data/gu7yAYhd/versions/RcP8ANFt/cc-tweaked-26.3-forge-1.121.0.jar) | beta | 无 | 2026-11-12 | AUTO | 黑名单拦截（计算机/海龟） |
-| Chunk Loaders | `chunk-loaders` | `1.2.9-neoforge-mc26.3` | `55Xtc5xr` | `maven.modrinth:chunk-loaders:55Xtc5xr` | [下载 jar](https://cdn.modrinth.com/data/t1VgucWo/versions/55Xtc5xr/chunkloaders-1.2.9-neoforge-mc26.3.jar) | release | `supermartijn642s-core-lib` (`vAR7QKK7`), `supermartijn642s-config-lib` (`FWhB6iGJ`) | 2026-11-12 | AUTO | 黑名单拦截（区块加载器） |
-| Additional Enchanted Miner | `additional-enchanted-miner` | `26.30.166` | `XKcYYKXY` | `maven.modrinth:additional-enchanted-miner:XKcYYKXY` | [下载 jar](https://cdn.modrinth.com/data/jhxX1zVW/versions/XKcYYKXY/AdditionalEnchantedMiner-26.3-neoforge-26.30.166.jar) | release | `scalable-cats-force` (`RrcS9php`) | 2026-11-12 | AUTO | 黑名单拦截（采石机） |
-| Copper Hopper | `copper-hopper` | `0.25.2+26.3` | `lewhjbiV` | `maven.modrinth:copper-hopper:lewhjbiV` | [下载 jar](https://cdn.modrinth.com/data/mTI5Xg5F/versions/lewhjbiV/copperhopper-neoforge-0.25.2%2B26.3.jar) | release | 无 | 2026-11-12 | AUTO | **主选物流变体**（release 且零外部依赖） |
-| Hopper Gadgetry | `hopper-gadgetry` | `26.3.0` | `6WykWzUv` | `maven.modrinth:hopper-gadgetry:6WykWzUv` | [下载 jar](https://cdn.modrinth.com/data/RCK4uOMN/versions/6WykWzUv/hoppergadgetry-v26.3.0-mc26.3.x%2Bneoforge.jar) | release | `puzzles-lib` (`w6NLSsOT`) | 2026-11-12 | AUTO | 备选物流变体 |
-| Simple Copper Pipes | `simple-copper-pipes` | `2.2-mc26.3-neoforge` | `L7DCDHvX` | `maven.modrinth:simple-copper-pipes:L7DCDHvX` | [下载 jar](https://cdn.modrinth.com/data/9r4ZkgSN/versions/L7DCDHvX/SimpleCopperPipes-2.2-mc26.3-neoforge.jar) | release | `frozenlib` (`71t0WdKy`) | 2026-11-12 | AUTO | 备选物流变体 |
-| Alternate Current | `alternate-current` | `neoforge-mc26.3-1.9.0` | `wmoZzY3I` | `maven.modrinth:alternate-current:wmoZzY3I` | [下载 jar](https://cdn.modrinth.com/data/r0v8vy1s/versions/wmoZzY3I/alternate_current-mc26.3-1.9.0.jar) | release | 无 | 2026-11-12 | AUTO | 红石性能优化模组共存 |
-| Sodium | `sodium` | `mc26.3-0.9.3-beta.5-neoforge` | `CT6qQx01` | `maven.modrinth:sodium:CT6qQx01` | [下载 jar](https://cdn.modrinth.com/data/AANobbMI/versions/CT6qQx01/sodium-neoforge-0.9.3-beta.5%2Bmc26.3.jar) | beta | 无 | 2026-11-12 | 人工 | 客户端降级验证（只画幕布不穿透） |
-| spark | `spark` | `1.10.187-neoforge` | `HwHxykP9` | `maven.modrinth:spark:HwHxykP9` | [下载 jar](https://cdn.modrinth.com/data/l6YH9Als/versions/HwHxykP9/spark-1.10.187-neoforge.jar) | release | 无 | 2026-11-12 | 人工 | 压测性能分析工具 |
+全部 29 个条目均已在 `src/compatTest/java/dev/jackmeds/freezefactory/compat/FFCompatGameTests.java` 注册 `CompatEntry`（严格匹配 `slug` / `modId` 且 fail-closed），并在 `run/compat-jars/` 中放置对应 `<slug>*.jar` 与前置依赖 jar（共 43 个 jar）。
 
----
+| # | 模组名 | `slug` (`compat-mods.conf`) | `modId` | 26.3 版本 / Jar 文件 | 必选前置 `slug` | 测试方式 | 测试场景与核心断言 |
+|---|---|---|---|---|---|---|---|
+| 1 | Pipez | `pipez` | `pipez` | `1.2.33+26.3` (`pipez-neoforge-1.2.33+26.3.jar`) | 无 | AUTO | P2 跨界泄漏 `BOUNDARY_LEAK`；P1 盒内管道熔炼采样收敛 |
+| 2 | Copper Hopper | `copper-hopper` | `copperhopper` | `0.25.2+26.3` (`copper-hopper-neoforge-0.25.2+26.3.jar`) | 无 | AUTO | P2 跨界 `BOUNDARY_LEAK`；P1 盒内铜漏斗过滤传输采样收敛 |
+| 3 | Trash Cans | `trash-cans` | `trashcans` | `1.1.2a` (`trash-cans-1.1.2a-neoforge-mc26.3.jar`) | `supermartijn642s-core-lib`, `supermartijn642s-config-lib` | AUTO | 盒内垃圾桶采样完备性（`Converged` 或 `NO_NET_OUTPUT`） |
+| 4 | Powah | `powah` | `powah` | `9.0.0-alpha` (`powah-9.0.0-alpha.jar`) | `guideme`, `cloth-config` | AUTO | 跨界线缆 `BOUNDARY_LEAK`；`ender_cell_starter` `BLACKLISTED_BLOCK`；`reactor_starter` 放置校验；`furnator_starter` + `energizing_orb` + `energizing_rod_starter` 充能 `iron_ingot`+`gold_ingot`→`steel_energized`（含 40 gt 冻结/解冻恢复） |
+| 5 | CC: Tweaked | `cc-tweaked` | `computercraft` | `1.121.0` (`cc-tweaked-26.3-forge-1.121.0.jar`) | 无 | AUTO | `computercraft:computer_normal` → `BLACKLISTED_BLOCK` |
+| 6 | Chunk Loaders | `chunk-loaders` | `chunkloaders` | `1.2.9` (`chunk-loaders-1.2.9-neoforge-mc26.3.jar`) | `supermartijn642s-core-lib`, `supermartijn642s-config-lib` | AUTO | `chunkloaders:basic_chunk_loader` → `BLACKLISTED_BLOCK` |
+| 7 | Additional Enchanted Miner | `additional-enchanted-miner` | `quarryplus` | `26.30.166` (`additional-enchanted-miner-26.3-neoforge-26.30.166.jar`) | `scalable-cats-force` | AUTO | `quarryplus:quarry` → `BLACKLISTED_BLOCK` |
+| 8 | Alternate Current | `alternate-current` | `alternate_current` | `1.9.0` (`alternate-current-mc26.3-1.9.0.jar`) | 无 | AUTO | 红石性能优化共存 + 盒内红石/中继器/熔炉 40 gt 冻结与 20 gt 恢复 |
+| 9 | Mekanism | `mekanism-core` | `mekanism` | `10.8.0` (`mekanism-core-26.3-10.8.0.homebaked.jar`) | 无 | AUTO | `digital_miner` / `dimensional_stabilizer` / `quantum_entangloporter` → `BLACKLISTED_BLOCK`；外部 `basic_universal_cable` / `basic_logistical_transporter` → `BOUNDARY_LEAK`；盒内 `energized_smelter`（`applyComponentsFromItemStack` 填充 `SIDE_CONFIG`）通电烧炼 `iron_ore`，40 gt 冻结停滞与解冻产出 `iron_ingot` |
+| 10 | Mekanism Generators | `mekanism-generators` | `mekanismgenerators` | `10.8.0` (`mekanism-generators-26.3-10.8.0.homebaked.jar`) | `mekanism-core` | AUTO | 核电/涡轮方块（`fission_reactor_casing`/`port`, `fusion_reactor_controller`, `turbine_valve`）注册放置；盒内 `heat_generator`（熔岩增效）向 `energized_smelter` 供电、40 gt 冻结停滞与解冻恢复 |
+| 11 | Ender IO | `enderio` | `enderio` | `1.0.0.0-26.3+ff2e8db6bc` (`enderio-1.0.0.0-26.3+ff2e8db6bc.jar`) | 无 | AUTO | `powered_spawner` → `BLACKLISTED_BLOCK`；外部 `basic_capacitor_bank` → `BOUNDARY_LEAK`；盒内 `stirling_generator`（装填 `basic_capacitor` + 煤炭）向电容库供电、40 gt 冻结停滞与解冻恢复 |
+| 12 | Applied Energistics 2 | `ae2-core` | `ae2` | `26.3.1-alpha` (`ae2-core-26.3.1-alpha.jar`) | `guideme` | AUTO | `spatial_anchor` / `spatial_io_port` / `quantum_ring` → `BLACKLISTED_BLOCK`；外部 `charger` / `inscriber` → `BOUNDARY_LEAK`；盒内 `charger` + `crystal_resonance_generator` 充能 `certus_quartz_crystal`→`charged_certus_quartz_crystal`（含 40 gt 冻结检验与解冻完成） |
+| 13 | Energized Power | `energizedpower` | `energizedpower` | `3.0.7+26.3.x` (`energizedpower-3.0.7+26.3.x-neoforge.jar`) | 无 | AUTO | 外部 `copper_cable` → `BOUNDARY_LEAK`；盒内 `coal_engine` + `copper_cable` + `crusher` 粉碎 `deepslate`→`cobbled_deepslate`（含 40 gt 冻结停滞与解冻产出） |
+| 14 | Modern Dynamics | `moderndynamics` | `moderndynamics` | `26.3.1` (`moderndynamics-26.3.1.jar`) | 无 | AUTO | 外部 `lv_cable` → `BOUNDARY_LEAK`；盒内 `lv_cable` FE 网络传输、`isolate` 阻断外部能力与解冻恢复 |
+| 15 | RFTools Power | `rftoolspower` | `rftoolspower` | `26.3-10.0.2` (`rftoolspower-26.3-10.0.2.jar`) | `mcjtylib`, `rftoolsbase` | AUTO | `dimensionalcell` → `BLACKLISTED_BLOCK`；外部 `cell1` → `BOUNDARY_LEAK`；盒内 `coalgenerator` + `cell1` 发电、40 gt 冻结与解冻恢复 |
+| 16 | RFTools Utility | `rftoolsutility` | `rftoolsutility` | `26.3-10.0.0` (`rftoolsutility-26.3-10.0.0.jar`) | `mcjtylib`, `rftoolsbase` | AUTO | `matter_transmitter` / `spawner` → `BLACKLISTED_BLOCK`；外部 `crafter1` → `BOUNDARY_LEAK`；盒内 `timer` + `crafter1` 40 gt 冻结停跳与解冻恢复 |
+| 17 | RFTools Builder | `rftoolsbuilder` | `rftoolsbuilder` | `26.3-10.0.0` (`rftoolsbuilder-26.3-10.0.0.jar`) | `mcjtylib`, `rftoolsbase` | AUTO | `builder` / `mover` / `space_chamber_controller` → `BLACKLISTED_BLOCK` |
+| 18 | XNet | `xnet` | `xnet` | `26.3-10.0.1` (`xnet-26.3-10.0.1.jar`) | `mcjtylib`, `rftoolsbase` | AUTO | 外部 `connector` → `BOUNDARY_LEAK`；盒内 `controller` + `connector` + `netcable` 隔离阻断外部 FE 能力、40 gt 冻结与解冻恢复 |
+| 19 | Integrated Tunnels | `integratedtunnels` | `integratedtunnels` | `1.9.6-832` (`integratedtunnels-26.3-neoforge-1.9.6-832.jar`) | `cyclopscore`, `commoncapabilities`, `integrateddynamics` | AUTO | 外部 `integrateddynamics:coal_generator` / `mechanical_drying_basin` → `BOUNDARY_LEAK`；盒内 `coal_generator` + `energy_battery` 发电、40 gt 冻结与解冻恢复 |
+| 20 | Sophisticated Storage | `sophisticated-storage` | `sophisticatedstorage` | `26.3-1.5.131.2227` (`sophisticated-storage-26.3-1.5.131.2227.jar`) | `sophisticated-core` | AUTO | 外部 `barrel` → `BOUNDARY_LEAK`；盒内 `barrel` 存取、`isolate` 阻断外部访问而允许内部漏斗传输、`SamplingService` 快照计数校验 |
+| 21 | Storage Drawers | `storagedrawers` | `storagedrawers` | `26.3.0.2` (`storagedrawers-neoforge-26.3.0.2.jar`) | 无 | AUTO | 外部 `compacting_drawers_3` → `BOUNDARY_LEAK`；盒内 `compacting_drawers_3` 9 铁锭↔1 铁块压缩视图、`isolate` 隔离、`SamplingService` 快照与冻结解冻 |
+| 22 | Tom's Storage | `toms-storage` | `toms_storage` | `26.3-2.12.3` (`toms-storage-26.3-2.12.3.jar`) | 无 | AUTO | 外部 `inventory_connector` → `BOUNDARY_LEAK`；盒内 `chest` + `inventory_connector` + `basic_inventory_hopper` + `chest` 物品搬运、40 gt 冻结停滞与解冻恢复 |
+| 23 | Easy Villagers | `easy-villagers` | `easy_villagers` | `1.1.49+26.3` (`easy-villagers-neoforge-1.1.49+26.3.jar`) | 无 | AUTO | 外部 `iron_farm` → `BOUNDARY_LEAK`；盒内 `iron_farm` + `farmer` 隔离能力检查、`freeze` Ticker 替换（`isTickerReplaced`）与解冻恢复 |
+| 24 | Easy Mob Farm | `easy-mob-farm` | `easy_mob_farm` | `26.3-11.1.0` (`easy-mob-farm-neoforge-26.3-11.1.0.jar`) | 无 | AUTO | 外部 `iron_golem_farm` → `BOUNDARY_LEAK`；`isolate` 阻断盒外原版漏斗抽取盒内 `iron_golem_farm`、40 gt 冻结 Ticker 替换与解冻 |
+| 25 | Hopper Gadgetry | `hoppergadgetry` | `hoppergadgetry` | `26.3.1` (`hoppergadgetry-v26.3.1-mc26.3.x+neoforge.jar`) | `puzzleslib` | AUTO | 外部 `grated_hopper` 与 `chute` 指向表面熔炉 → `BOUNDARY_LEAK`；盒内 `chest → chute → grated_hopper → chest` 合规物流、40 gt 冻结与解冻恢复 |
+| 26 | Simple Copper Pipes | `simple-copper-pipes` | `simple_copper_pipes` | `2.2` (`simple-copper-pipes-2.2-mc26.3-neoforge.jar`) | `frozenlib` | AUTO | 外部 `copper_pipe` 与 `copper_fitting` 接触表面熔炉 → `BOUNDARY_LEAK`；`isolate` 阻断外部漏斗抽取盒内 `copper_pipe`、40 gt 冻结 Ticker 替换与解冻 |
+| 27 | Tesseract | `tesseract` | `tesseract` | `1.0.40` (`tesseract-1.0.40-neoforge-mc26.3.jar`) | `supermartijn642s-core-lib`, `supermartijn642s-config-lib` | AUTO | `tesseract:tesseract` → `validateAndCreateBox` 拦截（`BLACKLISTED_BLOCK`） |
+| 28 | Entangled | `entangled` | `entangled` | `1.3.21a` (`entangled-1.3.21a-neoforge-mc26.3.jar`) | `supermartijn642s-core-lib`, `supermartijn642s-config-lib` | AUTO | `entangled:block` → `validateAndCreateBox` 拦截（`BLACKLISTED_BLOCK`） |
+| 29 | Enhanced Quarries | `enhanced-quarries` | `enhanced_quarries` | `1.7.4` (`enhanced-quarries-neoforge-1.7.4.jar`) | `mcpitanlib` | AUTO | `enhanced_quarries:normal_quarry` 与 `enhanced_quarries:normal_pump` → `validateAndCreateBox` 拦截（`BLACKLISTED_BLOCK`） |
 
-## 2. 必选前置依赖库坐标表
-
-在运行 `scripts/compat.sh` 启动对应模组前，必须保证下列必选前置已一并加载，避免 Missing Dependency 崩溃：
-
-| 前置模组名 | Slug | 26.3 版本号 | Modrinth Version ID | Maven 坐标 | jar 直链 URL | 渠道 | 所属被依赖模组 | 核实日期 |
-|---|---|---|---|---|---|---|---|---|
-| SuperMartijn642's Core Lib | `supermartijn642s-core-lib` | `1.1.26d-neoforge-mc26.3` | `vAR7QKK7` | `maven.modrinth:supermartijn642s-core-lib:vAR7QKK7` | [下载 jar](https://cdn.modrinth.com/data/rOUBggPv/versions/vAR7QKK7/supermartijn642corelib-1.1.26d-neoforge-mc26.3.jar) | release | `chunk-loaders`, `trash-cans` | 2026-11-12 |
-| SuperMartijn642's Config Lib | `supermartijn642s-config-lib` | `1.1.8-neoforge-mc26.3` | `FWhB6iGJ` | `maven.modrinth:supermartijn642s-config-lib:FWhB6iGJ` | [下载 jar](https://cdn.modrinth.com/data/LN9BxssP/versions/FWhB6iGJ/supermartijn642configlib-1.1.8-neoforge-mc26.3.jar) | release | `chunk-loaders`, `trash-cans` | 2026-11-12 |
-| Sophisticated Core | `sophisticated-core` | `26.3-1.5.34.2472` | `JDugiNxA` | `maven.modrinth:sophisticated-core:JDugiNxA` | [下载 jar](https://cdn.modrinth.com/data/nmoqTijg/versions/JDugiNxA/sophisticatedcore-26.3-1.5.34.2472.jar) | release | `sophisticated-storage` | 2026-11-12 |
-| Scalable Cat's Force | `scalable-cats-force` | `6.1.1-mc26.3-3.9.0-neoforge` | `RrcS9php` | `maven.modrinth:scalable-cats-force:RrcS9php` | [下载 jar](https://cdn.modrinth.com/data/zr0QMQMo/versions/RrcS9php/ScalableCatsForce-NeoForge-6.1.1-mc26.3-3.9.0-all.jar) | release | `additional-enchanted-miner` | 2026-11-12 |
-| GuideME | `guideme` | `26.3.7-alpha` | `fDhc3PEw` | `maven.modrinth:guideme:fDhc3PEw` | [下载 jar](https://cdn.modrinth.com/data/Ck4E7v7R/versions/fDhc3PEw/guideme-26.3.7-alpha.jar) | alpha | `powah`, `ae2` | 2026-11-12 |
-| Cloth Config API | `cloth-config` | `26.3.159+neoforge` | `GchRXPnb` | `maven.modrinth:cloth-config:GchRXPnb` | [下载 jar](https://cdn.modrinth.com/data/9s6osm5g/versions/GchRXPnb/cloth-config-neoforge-26.3.159.jar) | release | `powah` | 2026-11-12 |
-| Puzzles Lib | `puzzles-lib` | `26.3.18` | `w6NLSsOT` | `maven.modrinth:puzzles-lib:w6NLSsOT` | [下载 jar](https://cdn.modrinth.com/data/QAGBst4M/versions/w6NLSsOT/puzzleslib-v26.3.18-mc26.3.x%2Bneoforge.jar) | release | `hopper-gadgetry` (备选) | 2026-11-12 |
-| FrozenLib | `frozenlib` | `3.0.3-mc26.3-neoforge` | `71t0WdKy` | `maven.modrinth:frozenlib:71t0WdKy` | [下载 jar](https://cdn.modrinth.com/data/9KawNmQc/versions/71t0WdKy/FrozenLib-3.0.3-mc26.3-neoforge.jar) | release | `simple-copper-pipes` (备选) | 2026-11-12 |
-
----
-
-## 3. §8.2 模组复核记录
-
-| 模组名 | Modrinth 状态 | CurseForge 状态 | 判定 | 详情说明 |
-|---|---|---|---|---|
-| Iron Furnaces | 无 26.3 构建 | **有可用构建** | 可选追加 | CurseForge 上存在社区 NeoForge 26.3 移植版 `Iron Furnaces (Fabric & NeoForge)` by Astryxion (v1.0.0)，支持 NeoForge 26.3 |
-| Mekanism | 无 26.3 构建 | **有实验构建** | 仅实验参考 | CurseForge 上有社区针对 26.3 NeoForge 的 Experimental/Alpha 构建，部分第三方集成关闭 |
-| Create | 无 26.3 构建 | 无 26.3 正式/Beta 构建 | SKIP | 尚在移植，暂无可用 26.3 NeoForge 发行包 |
-| Immersive Engineering | 无 26.3 构建 | 无 26.3 正式/Beta 构建 | SKIP | 暂无 26.3 NeoForge 发行包 |
-| Modern Industrialization | 无 26.3 构建 | 无 26.3 正式/Beta 构建 | SKIP | 暂无 26.3 NeoForge 发行包 |
-| Industrial Foregoing | 无 26.3 构建 | 无 26.3 正式/Beta 构建 | SKIP | 暂无 26.3 NeoForge 发行包 |
-| Thermal Expansion / Foundation | 无 26.3 构建 | 无 26.3 正式/Beta 构建 | SKIP | 暂无 26.3 NeoForge 发行包 |
-| Functional Storage | 无 26.3 构建 | 无 26.3 正式/Beta 构建 | SKIP | 暂无 26.3 NeoForge 发行包 |
-| Refined Storage | 无 26.3 构建 | 无 26.3 正式/Beta 构建 | SKIP | 暂无 26.3 NeoForge 发行包 |
-| Oritech | 无 26.3 构建 | 无 26.3 正式/Beta 构建 | SKIP | 暂无 26.3 NeoForge 发行包 |
-| Actually Additions | 无 26.3 构建 | 无 26.3 正式/Beta 构建 | SKIP | 暂无 26.3 NeoForge 发行包 |
+> **人工客户端/性能专属模组**（非无头 Server 矩阵）：`jade`（`26.3.5+neoforge`，封存诊断展示）、`sodium`（`mc26.3-0.9.3-beta.5-neoforge`，客户端幕墙降级验证）、`spark`（`1.10.187-neoforge`，MSPT 压测分析）。
 
 ---
 
-## 4. 黑名单方块 ID 真实提取核实结果（对应 `seal_blacklist.json`）
+## 2. 必选前置依赖库清单（`run/compat-jars/` 共 14 个前置 jar）
 
-通过下载 26.3 NeoForge 对应 jar 包解包检查方块注册定义与 blockstates/data tags：
-1. **原版条目**：
-   - `minecraft:beacon`
-   - `minecraft:conduit`
-   - `minecraft:spawner`
-   - `minecraft:trial_spawner`
-   - `minecraft:bell`
-   - `minecraft:jukebox`
-   - `minecraft:sculk_sensor`
-   - `minecraft:sculk_shrieker`
-   - `minecraft:calibrated_sculk_sensor`
-2. **Chunk Loaders (`chunkloaders`)**（来源：`chunkloaders-1.2.9-neoforge-mc26.3.jar` blockstates）：
-   - `chunkloaders:single_chunk_loader`
-   - `chunkloaders:basic_chunk_loader`
-   - `chunkloaders:advanced_chunk_loader`
-   - `chunkloaders:ultimate_chunk_loader`
-3. **CC: Tweaked (`computercraft`)**（来源：`cc-tweaked-26.3-forge-1.121.0.jar` blockstates 及 `data/computercraft/tags/block/computer.json`、`turtle.json`）：
-   - `computercraft:computer_normal`
-   - `computercraft:computer_advanced`
-   - `computercraft:computer_command`
-   - `computercraft:turtle_normal`
-   - `computercraft:turtle_advanced`
-4. **Additional Enchanted Miner (`quarryplus`)**（来源：`AdditionalEnchantedMiner-26.3-neoforge-26.30.166.jar` blockstates 及 `mineable/pickaxe.json`）：
-   - `quarryplus:quarry`
-   - `quarryplus:adv_quarry`
-   - `quarryplus:adv_pump`
-   - `quarryplus:breakerplus`
+| 前置 `slug` | `modId` | 26.3 版本 / Jar 文件 | 所属被依赖模组 |
+|---|---|---|---|
+| `supermartijn642s-core-lib` | `supermartijn642corelib` | `1.1.26d` (`supermartijn642s-core-lib-1.1.26d-neoforge-mc26.3.jar`) | `trash-cans`, `chunk-loaders`, `tesseract`, `entangled` |
+| `supermartijn642s-config-lib` | `supermartijn642configlib` | `1.1.8` (`supermartijn642s-config-lib-1.1.8-neoforge-mc26.3.jar`) | `trash-cans`, `chunk-loaders`, `tesseract`, `entangled` |
+| `sophisticated-core` | `sophisticatedcore` | `26.3-1.5.34.2472` (`sophisticated-core-26.3-1.5.34.2472.jar`) | `sophisticated-storage` |
+| `scalable-cats-force` | *(language provider)* | `6.1.1-mc26.3-3.9.0` (`scalable-cats-force-NeoForge-6.1.1-mc26.3-3.9.0-all.jar`) | `additional-enchanted-miner` |
+| `guideme` | `guideme` | `26.3.7-alpha` (`guideme-26.3.7-alpha.jar`) | `powah`, `ae2-core` |
+| `cloth-config` | `cloth_config` | `26.3.159` (`cloth-config-neoforge-26.3.159.jar`) | `powah` |
+| `mcjtylib` | `mcjtylib` | `26.3-11.0.5` (`mcjtylib-26.3-11.0.5.jar`) | `rftoolspower`, `rftoolsutility`, `rftoolsbuilder`, `xnet` |
+| `rftoolsbase` | `rftoolsbase` | `26.3-9.0.2` (`rftoolsbase-26.3-9.0.2.jar`) | `rftoolspower`, `rftoolsutility`, `rftoolsbuilder`, `xnet` |
+| `cyclopscore` | `cyclopscore` | `26.3-1.30.0-1196` (`cyclopscore-26.3-neoforge-1.30.0-1196.jar`) | `integratedtunnels` |
+| `commoncapabilities` | `commoncapabilities` | `26.3-2.11.8-402` (`commoncapabilities-26.3-neoforge-2.11.8-402.jar`) | `integratedtunnels` |
+| `integrateddynamics` | `integrateddynamics` | `26.3-1.33.4-2445` (`integrateddynamics-26.3-neoforge-1.33.4-2445.jar`) | `integratedtunnels` |
+| `puzzleslib` | `puzzleslib` | `v26.3.18` (`puzzleslib-v26.3.18-mc26.3.x+neoforge.jar`) | `hoppergadgetry` |
+| `frozenlib` | `frozenlib` | `3.0.3` (`frozenlib-3.0.3-mc26.3-neoforge.jar`) | `simple-copper-pipes` |
+| `mcpitanlib` | `mcpitanlib` | `4.0.9` (`mcpitanlib-4.0.9-26.3-neoforge.jar`) | `enhanced-quarries` |
+
+*(另注：`hub-staging/` 中还备存了 `colossalchests`、`dimstorage`、`fluidtank`、`beyonddimensions`、`cookingforblockheads`、`farmingforblockheads`、`easy-piglins`、`darkutils`、`solargeneration`、`wirelesschargers`、`itemcollectors`、`integratedterminals`、`integratedcrafting`、`ae2wtlib` 等已验 26.3 jar；`git-built/` 中另有 `MekanismAdditions`、`MekanismTools`、`ldlib2` 等源码构建产物。)*
+
+---
+
+## 3. GitHub 源码调研与本地构建证据表（`BUILDER-GIT` & `SCOUT-HUB`）
+
+以下总结 `BUILDER-GIT` 对主要科技/工业/核电/存储模组官方 GitHub 仓库的 26.3 分支检查与本地 JDK 25 构建结果：
+
+| 模组 / 系列 | GitHub 仓库 | 检查到的最新分支 / PR | 目标 MC / NeoForge | 状态 | 说明 |
+|---|---|---|---|---|---|
+| **Mekanism** (+ Generators / Additions / Tools) | `https://github.com/mekanism/Mekanism` | `26.3` | `26.3` / `26.3.0.103` | **`BUILT_OK`** | 本地 `./gradlew build -x test` 编译出 Core/Generators/Additions/Tools 10.8.0（注意 `neoforge [26.3.0.103,)` 范围声明） |
+| **Ender IO** | `https://github.com/Team-EnderIO/EnderIO` | `26.3` | `26.3` / `26.3.0.101` | **`BUILT_OK`** | 本地构建单体 `enderio-1.0.0.0-26.3+ff2e8db6bc.jar`（内嵌 `endercore` 与 `enderio_modded_conduits`） |
+| **McJtyMods** (`McJtyLib`, `RFToolsBase`, `RFToolsPower`, `RFToolsUtility`, `XNet`) | `https://github.com/McJtyMods/*` | `26.3_neo` | `26.3` / `26.3.0.83` | **`BUILT_OK`** | 5 个仓库均通过 `./gradlew assemble` 构建成功（Modrinth 亦已发布 26.3 jar，包括 `RFToolsBuilder`） |
+| **LDLib2** (+ Compose) | `https://github.com/Low-Drag-MC/LDLib2` | `26.3` | `26.3` / `26.3.0.16-beta` | **`BUILT_OK`** | 构建 `ldlib2-neoforge` & `ldlib2-compose` 成功 |
+| **CyclopsMC** (`CyclopsCore`, `CommonCapabilities`, `IntegratedDynamics`, `IntegratedTunnels`) | `https://github.com/CyclopsMC/*` | `master-26` | `26.3` / `26.3.0.7-beta` | `BUILD_FAILED`（官方包可用） | 源码构建依赖需 GitHub Packages 鉴权，但 Modrinth 已直接发布正式 26.3 jar（已收入矩阵） |
+| **Modern Industrialization** | `https://github.com/AztechMC/Modern-Industrialization` | `port/26.1`, PR `#1290` (`port/26.2`) | `26.1.2` / `26.2` | `NO_26.3_BRANCH` | 尚无 26.3 分支或 PR |
+| **Refined Storage 2** | `https://github.com/refinedmods/refinedstorage2` | `develop` | `26.1.2` max | `NO_26.3_BRANCH` | 无 26.3 分支/标签/PR |
+| **Oritech** | `https://github.com/Rearth/Oritech` | `26.1` | `26.1.2` | `NO_26.3_BRANCH` | 无 26.3 分支/PR |
+| **Industrial Foregoing** / **Titanium** | `https://github.com/InnovativeOnlineIndustries/*` | `1.21` / `26.1.2` | `1.21` / `26.1.2` | `NO_26.3_BRANCH` | 无 26.3 分支/PR |
+| **Functional Storage** | `https://github.com/Buuz135/FunctionalStorage` | `26.1.2` | `26.1.2` | `NO_26.3_BRANCH` | 无 26.3 分支/PR |
+| **Create** | `https://github.com/Creators-of-Create/Create` | `mc1.21.1/dev` | `1.21.1` | `NO_26.3_BRANCH` | 无 26.3 分支/PR |
+| **Immersive Engineering** | `https://github.com/BluSunrize/ImmersiveEngineering` | `1.21.1` | `1.21.1` | `NO_26.3_BRANCH` | 无 26.3 分支/PR |
+| **GregTech Modern** | `https://github.com/GregTechCEu/GregTech-Modern` | `26.1` | `26.1` | `NO_26.3_BRANCH` | 无 26.3 分支/PR |
+| **Extreme Reactors 2** / **ZeroCore 2** | `https://github.com/ZeroNoRyouki/ExtremeReactors2` | `1.21.3` | `1.21.3` | `NO_26.3_BRANCH` | 无 26.3 分支/PR |
+| **PneumaticCraft: Repressurized** | `https://github.com/TeamPneumatic/pnc-repressurized` | `26.1.2`, PR `#1538` | `26.1.2` | `NO_26.3_BRANCH` | 无 26.3 分支/PR |
+| **Modular Routers** | `https://github.com/desht/ModularRouters` | `MC26.2-master` | `26.2` | `NO_26.3_BRANCH` | 无 26.3 分支/PR |
+| **Just Dire Things** / **LaserIO** | `https://github.com/Direwolf20-MC/*` | `main` / `26.1` | `26.1.2` | `NO_26.3_BRANCH` | 无 26.3 分支/PR |
+| **Mystical Agriculture** / **Cucumber** | `https://github.com/BlakeBr0/*` | `26.1` | `26.1.2` | `NO_26.3_BRANCH` | 无 26.3 分支/PR |
+| **Iron Furnaces** / **Flux Networks** / **NuclearCraft: Neoteric** / **Bigger Reactors** | `Qelifern/IronFurnacesNeoForge` 等 | `1.21.1` / `1.20.4` | `<= 1.21.1` | `NO_26.3_BRANCH` | 无 26.3 分支/PR |
+
+---
+
+## 4. `seal_blacklist.json` 黑名单方块 ID 核实表
+
+所有第三方黑名单条目均通过解包 26.3 jar 的 `assets/<modid>/blockstates/*.json` 逐一核实（均在 `src/main/resources/data/freezefactory/tags/block/seal_blacklist.json` 中以 `required: false` 登记）：
+
+1. **原版**：`minecraft:beacon`, `conduit`, `spawner`, `trial_spawner`, `bell`, `jukebox`, `sculk_sensor`, `sculk_shrieker`, `calibrated_sculk_sensor`
+2. **`chunkloaders`**：`single_chunk_loader`, `basic_chunk_loader`, `advanced_chunk_loader`, `ultimate_chunk_loader`
+3. **`computercraft`**：`computer_normal`, `computer_advanced`, `computer_command`, `turtle_normal`, `turtle_advanced`
+4. **`quarryplus`**：`quarry`, `adv_quarry`, `adv_pump`, `breakerplus`
+5. **`mekanism`**：`digital_miner`, `dimensional_stabilizer`, `quantum_entangloporter`, `teleporter`
+6. **`rftoolsbuilder`**：`builder`, `mover`, `mover_controller`, `space_chamber_controller`
+7. **`rftoolsutility`**：`matter_transmitter`, `matter_receiver`, `spawner`
+8. **`rftoolspower`**：`dimensionalcell`, `dimensionalcell_simple`, `dimensionalcell_advanced`, `dimensionalcell_creative`
+9. **`enhanced_quarries`**：`normal_quarry`, `enhanced_quarry`, `optimum_quarry`, `enhanced_optimum_quarry`, `fluid_quarry`, `fluid_optimum_quarry`, `normal_pump`, `enhanced_pump`, `normal_filler`, `enhanced_filler`, `normal_builder`
+10. **`tesseract`**：`tesseract`
+11. **`entangled`**：`block`
+12. **`ae2`**：`spatial_io_port`, `spatial_pylon`, `spatial_anchor`, `quantum_ring`, `quantum_link`
+13. **`powah`**：`ender_cell_starter`..`nitro`, `ender_gate_starter`..`nitro`
+14. **`enderio`**：`powered_spawner`, `vacuum_chest`, `xp_vacuum`, `farming_station`

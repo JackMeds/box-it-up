@@ -27,6 +27,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -335,9 +336,15 @@ public final class CompatModGameTests {
 
     /**
      * 4) {@code compat_powah} ({@code slug=powah}, {@code modId=powah}):
-     * external {@code powah:energy_cable_starter} adjacent to in-box surface {@code powah:energy_cell_starter}
-     * exposes {@link Capabilities.Energy#BLOCK} across the boundary and triggers
-     * {@link RejectReason#BOUNDARY_LEAK} at {@code surfaceCellPos}.
+     * <ul>
+     *   <li>(a) External {@code powah:energy_cable_starter} adjacent to in-box {@code powah:energy_cell_starter}
+     *       triggers {@link RejectReason#BOUNDARY_LEAK}.</li>
+     *   <li>(b) In-box {@code powah:ender_cell_starter} triggers {@link RejectReason#BLACKLISTED_BLOCK}.</li>
+     *   <li>(c) {@code powah:reactor_starter} registry/placement check + in-box {@code powah:furnator_starter} +
+     *       {@code powah:energizing_orb} + {@code powah:energizing_rod_starter} energizing {@code iron_ingot} +
+     *       {@code gold_ingot} into {@code powah:steel_energized}, verifying {@code freeze} halts BE state/energy
+     *       for 40 gt and {@code unfreeze} resumes it.</li>
+     * </ul>
      */
     public static void powah(GameTestHelper helper) {
         helper.testInfo.getTestInstanceBlockEntity().removeBarriers();
@@ -348,37 +355,115 @@ public final class CompatModGameTests {
 
         Block energyCable = requireBlock(helper, "powah", "energy_cable_starter");
         Block energyCell = requireBlock(helper, "powah", "energy_cell_starter");
+        Block enderCell = requireBlock(helper, "powah", "ender_cell_starter");
+        Block reactorStarter = requireBlock(helper, "powah", "reactor_starter");
+        Block furnatorStarter = requireBlock(helper, "powah", "furnator_starter");
+        Block energizingOrb = requireBlock(helper, "powah", "energizing_orb");
+        Block energizingRod = requireBlock(helper, "powah", "energizing_rod_starter");
+        Item steelEnergized = CompatTestSupport.requireItem(helper, "powah", "steel_energized");
 
-        BlockPos controllerPos = arena.pos(3, 1, 3);
-        BlockPos inputPortPos = arena.pos(6, 4, 3);
-        BlockPos outputPortPos = arena.pos(6, 1, 6);
-        BlockPos surfaceCellPos = arena.pos(3, 2, 4);
+        // (a) External powah:energy_cable_starter -> BOUNDARY_LEAK
+        BlockPos leakSurfacePos = arena.pos(3, 2, 4);
         BlockPos externalCablePos = arena.pos(2, 2, 4);
+        CompatTestSupport.assertExternalLeak(
+                helper,
+                arena,
+                control,
+                leakSurfacePos,
+                energyCell.defaultBlockState(),
+                externalCablePos,
+                energyCable.defaultBlockState(),
+                "powah:energy_cable_starter");
 
-        arena.setBlock(controllerPos, FFRegistry.CONTROLLER.get());
-        arena.placePort(inputPortPos, true, Direction.WEST);
-        arena.placePort(outputPortPos, false, Direction.WEST);
-        arena.setBlock(surfaceCellPos, energyCell);
+        // (b) powah:ender_cell_starter -> BLACKLISTED_BLOCK
+        CompatTestSupport.assertBlacklistedViaCreate(
+                helper, arena, control, enderCell, "powah:ender_cell_starter");
 
-        SealBox box = SealBox.fromThreePoints(controllerPos, inputPortPos, outputPortPos);
-        Optional<RejectDiagnostic> cleanAudit = control.auditBoundary(level, box);
-        helper.assertTrue(cleanAudit.isEmpty(),
-                "FF_FAULT: Clean box with in-box Powah energy cell should pass auditBoundary, got: " + cleanAudit);
+        // (c) powah:reactor_starter registry/placement check
+        BlockPos reactorCheckPos = arena.pos(4, 2, 4);
+        arena.setBlock(reactorCheckPos, reactorStarter);
+        helper.assertBlockPresent(reactorStarter, reactorCheckPos);
+        arena.setBlock(reactorCheckPos, Blocks.AIR);
 
-        arena.setBlock(externalCablePos, energyCable);
-        helper.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, externalCablePos, Direction.EAST) != null,
-                "Expected powah:energy_cable_starter to expose Capabilities.Energy.BLOCK toward box");
+        // In-box energizing loop: furnator_starter -> energy_cable_starter -> energizing_rod_starter -> energizing_orb
+        BlockPos controllerPos = arena.pos(2, 1, 2);
+        BlockPos inputPortPos = arena.pos(8, 5, 2);
+        BlockPos outputPortPos = arena.pos(8, 1, 8);
+        SealBox box = CompatTestSupport.buildFrame(arena, controllerPos, inputPortPos, outputPortPos);
 
-        Optional<RejectDiagnostic> leakAudit = control.auditBoundary(level, box);
-        helper.assertTrue(leakAudit.isPresent(),
-                "FF_FAULT: External powah:energy_cable_starter adjacent to surface BE must fail auditBoundary");
-        helper.assertTrue(leakAudit.get().reason() == RejectReason.BOUNDARY_LEAK,
-                "FF_FAULT: Expected BOUNDARY_LEAK for cross-boundary Powah cable, got: " + leakAudit.get().reason());
-        helper.assertTrue(leakAudit.get().positions().contains(surfaceCellPos),
-                "FF_FAULT: Expected BOUNDARY_LEAK positions " + leakAudit.get().positions()
-                        + " to contain surface cell " + surfaceCellPos);
+        BlockPos furnatorPos = arena.pos(4, 2, 4);
+        BlockPos cablePos = arena.pos(5, 2, 4);
+        BlockPos rodPos = arena.pos(6, 2, 4);
+        BlockPos orbPos = arena.pos(6, 2, 6);
 
-        helper.succeed();
+        arena.setBlock(furnatorPos, furnatorStarter);
+        arena.setBlock(cablePos, energyCable);
+        // Place energizing_orb BEFORE energizing_rod_starter so onPlace auto-links orbPos
+        arena.setBlock(orbPos, energizingOrb);
+        arena.setBlock(rodPos, energizingRod);
+
+        CompatTestSupport.assertValidAndClean(helper, control, level, controllerPos, box, "powah in-box loop");
+
+        int coalInserted = CompatTestSupport.insertItemCap(level, furnatorPos, Direction.UP, Items.COAL, 16);
+        helper.assertTrue(coalInserted > 0, "FF_FAULT: Expected powah:furnator_starter to accept coal");
+        int ironInserted = CompatTestSupport.insertItemCap(level, orbPos, Direction.UP, Items.IRON_INGOT, 1);
+        int goldInserted = CompatTestSupport.insertItemCap(level, orbPos, Direction.UP, Items.GOLD_INGOT, 1);
+        helper.assertTrue(ironInserted == 1 && goldInserted == 1,
+                "FF_FAULT: Expected powah:energizing_orb to accept 1 iron_ingot + 1 gold_ingot");
+
+        AtomicReference<CompoundTag> frozenFurnatorSnap = new AtomicReference<>();
+        AtomicReference<CompoundTag> frozenRodSnap = new AtomicReference<>();
+        AtomicReference<CompoundTag> frozenOrbSnap = new AtomicReference<>();
+        AtomicReference<Long> frozenFurnatorEnergy = new AtomicReference<>(0L);
+
+        helper.startSequence()
+                .thenExecuteAfter(15, () -> {
+                    long furnatorEnergy = CompatTestSupport.getEnergyAmount(level, furnatorPos, Direction.UP);
+                    long rodEnergy = CompatTestSupport.getEnergyAmount(level, rodPos, Direction.WEST);
+                    helper.assertTrue(furnatorEnergy > 0L || rodEnergy > 0L,
+                            "FF_FAULT: Expected Powah furnator/rod to generate/transfer FE before freeze");
+                    helper.assertTrue(
+                            CompatTestSupport.countItemCap(level, orbPos, Direction.UP, steelEnergized) == 0L,
+                            "Powah energizing completed too early before freeze check");
+
+                    control.isolate(level, box);
+                    control.freeze(level, box);
+                    helper.assertTrue(FFServices.query().isFrozen(level, furnatorPos),
+                            "FF_FAULT: Powah furnator must report isFrozen=true");
+                    helper.assertTrue(FFServices.query().isTickerReplaced(level, furnatorPos),
+                            "FF_FAULT: Powah furnator ticker must be replaced when frozen");
+
+                    frozenFurnatorSnap.set(CompatTestSupport.snapshotBe(helper, level, furnatorPos, "furnator"));
+                    frozenRodSnap.set(CompatTestSupport.snapshotBe(helper, level, rodPos, "energizing_rod"));
+                    frozenOrbSnap.set(CompatTestSupport.snapshotBe(helper, level, orbPos, "energizing_orb"));
+                    frozenFurnatorEnergy.set(CompatTestSupport.getEnergyAmount(level, furnatorPos, Direction.UP));
+                })
+                .thenExecuteAfter(40, () -> {
+                    CompoundTag furnatorAfter = CompatTestSupport.snapshotBe(helper, level, furnatorPos, "furnator");
+                    CompoundTag rodAfter = CompatTestSupport.snapshotBe(helper, level, rodPos, "energizing_rod");
+                    CompoundTag orbAfter = CompatTestSupport.snapshotBe(helper, level, orbPos, "energizing_orb");
+                    long energyAfter = CompatTestSupport.getEnergyAmount(level, furnatorPos, Direction.UP);
+
+                    helper.assertTrue(furnatorAfter.equals(frozenFurnatorSnap.get()),
+                            "FF_FAULT: Powah furnator NBT mutated while frozen");
+                    helper.assertTrue(rodAfter.equals(frozenRodSnap.get()),
+                            "FF_FAULT: Powah energizing_rod NBT mutated while frozen");
+                    helper.assertTrue(orbAfter.equals(frozenOrbSnap.get()),
+                            "FF_FAULT: Powah energizing_orb NBT mutated while frozen");
+                    helper.assertTrue(energyAfter == frozenFurnatorEnergy.get(),
+                            "FF_FAULT: Powah furnator energy changed while frozen");
+
+                    control.unfreeze(level, controllerPos);
+                    control.deisolate(level, controllerPos);
+                })
+                .thenWaitUntil(() -> {
+                    long produced = CompatTestSupport.countItemCap(level, orbPos, Direction.UP, steelEnergized);
+                    helper.assertTrue(produced >= 2L,
+                            "FF_FAULT: Powah energizing_orb did not produce steel_energized after unfreeze (count="
+                                    + produced + ")");
+                })
+                .thenExecute(() -> SealDataAccess.remove(level, controllerPos))
+                .thenSucceed();
     }
 
     /**

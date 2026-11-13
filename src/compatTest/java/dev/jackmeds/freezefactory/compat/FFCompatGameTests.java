@@ -39,6 +39,7 @@ public final class FFCompatGameTests {
     private static final Identifier EMPTY_STRUCTURE = Identifier.withDefaultNamespace("empty");
     private static final int DEFAULT_PADDING = 12;
     private static final String BASELINE_SMOKE_NAME = "compat_baseline_smoke";
+    private static final String TARGET_MISSING_NAME = "compat_target_missing";
 
     private record CompatEntry(String name, String slug, String modId, int maxTicks, Consumer<GameTestHelper> body) {
         Identifier id() {
@@ -60,7 +61,7 @@ public final class FFCompatGameTests {
             new CompatEntry("compat_pipez", "pipez", "pipez", 3400, CompatModGameTests::pipez),
             new CompatEntry("compat_copper_hopper", "copper-hopper", "copperhopper", 3400, CompatModGameTests::copperHopper),
             new CompatEntry("compat_trash_cans", "trash-cans", "trashcans", 3400, CompatModGameTests::trashCans),
-            new CompatEntry("compat_powah", "powah", "powah", 400, CompatModGameTests::powah),
+            new CompatEntry("compat_powah", "powah", "powah", 1200, CompatModGameTests::powah),
             new CompatEntry("compat_cc_tweaked", "cc-tweaked", "computercraft", 400, CompatModGameTests::ccTweaked),
             new CompatEntry("compat_chunk_loaders", "chunk-loaders", "chunkloaders", 400, CompatModGameTests::chunkLoaders),
             new CompatEntry(
@@ -74,7 +75,133 @@ public final class FFCompatGameTests {
                     "alternate-current",
                     "alternate_current",
                     400,
-                    CompatModGameTests::alternateCurrent));
+                    CompatModGameTests::alternateCurrent),
+            new CompatEntry(
+                    "compat_mekanism_core",
+                    "mekanism-core",
+                    "mekanism",
+                    600,
+                    CompatTechFactoryTests::mekanismCore),
+            new CompatEntry(
+                    "compat_mekanism_generators",
+                    "mekanism-generators",
+                    "mekanismgenerators",
+                    600,
+                    CompatTechFactoryTests::mekanismGenerators),
+            new CompatEntry(
+                    "compat_enderio",
+                    "enderio",
+                    "enderio",
+                    600,
+                    CompatTechFactoryTests::enderio),
+            new CompatEntry(
+                    "compat_ae2_core",
+                    "ae2-core",
+                    "ae2",
+                    600,
+                    CompatTechFactoryTests::ae2Core),
+            new CompatEntry(
+                    "compat_energizedpower",
+                    "energizedpower",
+                    "energizedpower",
+                    600,
+                    CompatTechFactoryTests::energizedPower),
+            new CompatEntry(
+                    "compat_moderndynamics",
+                    "moderndynamics",
+                    "moderndynamics",
+                    400,
+                    CompatTechFactoryTests::modernDynamics),
+            new CompatEntry(
+                    "compat_rftoolspower",
+                    "rftoolspower",
+                    "rftoolspower",
+                    400,
+                    CompatTechFactoryTests::rfToolsPower),
+            new CompatEntry(
+                    "compat_rftoolsutility",
+                    "rftoolsutility",
+                    "rftoolsutility",
+                    400,
+                    CompatTechFactoryTests::rfToolsUtility),
+            new CompatEntry(
+                    "compat_rftoolsbuilder",
+                    "rftoolsbuilder",
+                    "rftoolsbuilder",
+                    400,
+                    CompatTechFactoryTests::rfToolsBuilder),
+            new CompatEntry(
+                    "compat_xnet",
+                    "xnet",
+                    "xnet",
+                    400,
+                    CompatTechFactoryTests::xnet),
+            new CompatEntry(
+                    "compat_integratedtunnels",
+                    "integratedtunnels",
+                    "integratedtunnels",
+                    400,
+                    CompatTechFactoryTests::integratedTunnels),
+            new CompatEntry(
+                    "compat_sophisticated_storage",
+                    "sophisticated-storage",
+                    "sophisticatedstorage",
+                    400,
+                    CompatStorageLogisticsTests::sophisticatedStorage),
+            new CompatEntry(
+                    "compat_storagedrawers",
+                    "storagedrawers",
+                    "storagedrawers",
+                    400,
+                    CompatStorageLogisticsTests::storageDrawers),
+            new CompatEntry(
+                    "compat_toms_storage",
+                    "toms-storage",
+                    "toms_storage",
+                    400,
+                    CompatStorageLogisticsTests::tomsStorage),
+            new CompatEntry(
+                    "compat_easy_villagers",
+                    "easy-villagers",
+                    "easy_villagers",
+                    400,
+                    CompatStorageLogisticsTests::easyVillagers),
+            new CompatEntry(
+                    "compat_easy_mob_farm",
+                    "easy-mob-farm",
+                    "easy_mob_farm",
+                    400,
+                    CompatStorageLogisticsTests::easyMobFarm),
+            new CompatEntry(
+                    "compat_hoppergadgetry",
+                    "hoppergadgetry",
+                    "hoppergadgetry",
+                    400,
+                    CompatStorageLogisticsTests::hopperGadgetry),
+            new CompatEntry(
+                    "compat_simple_copper_pipes",
+                    "simple-copper-pipes",
+                    "simple_copper_pipes",
+                    400,
+                    CompatStorageLogisticsTests::simpleCopperPipes),
+            new CompatEntry(
+                    "compat_tesseract",
+                    "tesseract",
+                    "tesseract",
+                    400,
+                    CompatStorageLogisticsTests::tesseract),
+            new CompatEntry(
+                    "compat_entangled",
+                    "entangled",
+                    "entangled",
+                    400,
+                    CompatStorageLogisticsTests::entangled),
+            new CompatEntry(
+                    "compat_enhanced_quarries",
+                    "enhanced-quarries",
+                    "enhanced_quarries",
+                    400,
+                    CompatStorageLogisticsTests::enhancedQuarries));
 
     private FFCompatGameTests() {
     }
@@ -84,10 +211,17 @@ public final class FFCompatGameTests {
         event.register(Registries.TEST_FUNCTION, registry -> {
             Identifier baselineId = Identifier.fromNamespaceAndPath(FreezeFactory.MODID, BASELINE_SMOKE_NAME);
             registry.register(baselineId, wrap(BASELINE_SMOKE_NAME, CompatModGameTests::baselineSmoke));
+            Identifier missingId = Identifier.fromNamespaceAndPath(FreezeFactory.MODID, TARGET_MISSING_NAME);
+            registry.register(missingId, wrap(TARGET_MISSING_NAME, FFCompatGameTests::targetMissingFail));
             for (CompatEntry entry : ENTRIES) {
                 registry.register(entry.id(), wrap(entry.name(), entry.body()));
             }
         });
+    }
+
+    private static void targetMissingFail(GameTestHelper helper) {
+        String targetMod = readSetting("ff.compat.mod", "FF_COMPAT_MOD", "").toLowerCase(Locale.ROOT);
+        helper.fail("FF_FAULT: target compat mod not loaded or unregistered: " + targetMod);
     }
 
     @SubscribeEvent
@@ -118,10 +252,17 @@ public final class FFCompatGameTests {
         }
 
         if (registered == 0) {
-            registerSingleTest(event, env, BASELINE_SMOKE_NAME, 100);
-            LOGGER.info(
-                    "FFCompatGameTests: no matching loaded compat mod for target='{}' -> registered baseline smoke",
-                    targetMod);
+            if (targetMod.isEmpty() || "all".equals(targetMod)) {
+                registerSingleTest(event, env, BASELINE_SMOKE_NAME, 100);
+                LOGGER.info(
+                        "FFCompatGameTests: no matching loaded compat mod for target='{}' -> registered baseline smoke",
+                        targetMod);
+            } else {
+                registerSingleTest(event, env, TARGET_MISSING_NAME, 100);
+                LOGGER.error(
+                        "FFCompatGameTests: target compat mod '{}' not loaded or unregistered -> failing closed",
+                        targetMod);
+            }
         } else {
             LOGGER.info("FFCompatGameTests: registered {} compat test(s) for target='{}'", registered, targetMod);
         }
