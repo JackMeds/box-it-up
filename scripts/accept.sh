@@ -50,11 +50,18 @@ finish_fail() { # $1=exit code
 
 # 2) integrity
 if [ "$GATE" != S0 ]; then
+  PBASE="stage0"; git rev-parse -q --verify "stage0-cr1^{commit}" >/dev/null && PBASE="stage0-cr1"
   paths=("${PROTECTED_PATHS[@]}")
-  if git rev-parse -q --verify refs/tags/compat-tests-frozen >/dev/null && [ "$GATE" != COMPAT-TESTS ]; then paths+=(src/compatTest/); fi
-  if ! git rev-parse -q --verify "stage0^{commit}" >/dev/null; then echo "tag stage0 missing" > "$OUT/integrity.txt"
+  if ! git rev-parse -q --verify "$PBASE^{commit}" >/dev/null; then echo "tag $PBASE missing" > "$OUT/integrity.txt"
   else
-    { git diff --name-only stage0 -- "${paths[@]}"; git ls-files --others --exclude-standard -- "${paths[@]}"; } | sort -u | sed '/^$/d;s/$/: protected path modified vs stage0/' > "$OUT/integrity.txt"
+    {
+      git diff --name-only "$PBASE" -- "${paths[@]}"
+      git ls-files --others --exclude-standard -- "${paths[@]}"
+      if git rev-parse -q --verify refs/tags/compat-tests-frozen >/dev/null && [ "$GATE" != COMPAT-TESTS ]; then
+        git diff --name-only compat-tests-frozen -- src/compatTest/
+        git ls-files --others --exclude-standard -- src/compatTest/
+      fi
+    } | sort -u | sed '/^$/d;s/$/: protected path modified vs stage0/' > "$OUT/integrity.txt"
   fi
   [ -s "$OUT/integrity.txt" ] && { cat "$OUT/integrity.txt"; finish_fail 1; }
 fi

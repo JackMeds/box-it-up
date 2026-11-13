@@ -10,57 +10,69 @@
     "minecraft:sculk_sensor",
     "minecraft:sculk_shrieker",
     "minecraft:calibrated_sculk_sensor",
-    {
-      "id": "chunkloaders:single_chunk_loader",
-      "required": false
-    },
-    {
-      "id": "chunkloaders:basic_chunk_loader",
-      "required": false
-    },
-    {
-      "id": "chunkloaders:advanced_chunk_loader",
-      "required": false
-    },
-    {
-      "id": "chunkloaders:ultimate_chunk_loader",
-      "required": false
-    },
-    {
-      "id": "computercraft:computer_normal",
-      "required": false
-    },
-    {
-      "id": "computercraft:computer_advanced",
-      "required": false
-    },
-    {
-      "id": "computercraft:computer_command",
-      "required": false
-    },
-    {
-      "id": "computercraft:turtle_normal",
-      "required": false
-    },
-    {
-      "id": "computercraft:turtle_advanced",
-      "required": false
-    },
-    {
-      "id": "quarryplus:quarry",
-      "required": false
-    },
-    {
-      "id": "quarryplus:adv_quarry",
-      "required": false
-    },
-    {
-      "id": "quarryplus:adv_pump",
-      "required": false
-    },
-    {
-      "id": "quarryplus:breakerplus",
-      "required": false
-    }
+    { "id": "chunkloaders:single_chunk_loader", "required": false },
+    { "id": "chunkloaders:basic_chunk_loader", "required": false },
+    { "id": "chunkloaders:advanced_chunk_loader", "required": false },
+    { "id": "chunkloaders:ultimate_chunk_loader", "required": false },
+    { "id": "computercraft:computer_normal", "required": false },
+    { "id": "computercraft:computer_advanced", "required": false },
+    { "id": "computercraft:computer_command", "required": false },
+    { "id": "computercraft:turtle_normal", "required": false },
+    { "id": "computercraft:turtle_advanced", "required": false },
+    { "id": "quarryplus:quarry", "required": false },
+    { "id": "quarryplus:adv_quarry", "required": false },
+    { "id": "quarryplus:adv_pump", "required": false },
+    { "id": "quarryplus:breakerplus", "required": false },
+    { "id": "mekanism:digital_miner", "required": false },
+    { "id": "mekanism:dimensional_stabilizer", "required": false },
+    { "id": "mekanism:quantum_entangloporter", "required": false },
+    { "id": "mekanism:teleporter", "required": false },
+    { "id": "rftoolsbuilder:builder", "required": false },
+    { "id": "rftoolsbuilder:mover", "required": false },
+    { "id": "rftoolsbuilder:mover_controller", "required": false },
+    { "id": "rftoolsbuilder:space_chamber_controller", "required": false },
+    { "id": "rftoolsutility:matter_transmitter", "required": false },
+    { "id": "rftoolsutility:matter_receiver", "required": false },
+    { "id": "rftoolsutility:spawner", "required": false },
+    { "id": "rftoolspower:dimensionalcell", "required": false },
+    { "id": "rftoolspower:dimensionalcell_simple", "required": false },
+    { "id": "rftoolspower:dimensionalcell_advanced", "required": false },
+    { "id": "rftoolspower:dimensionalcell_creative", "required": false },
+    { "id": "enhanced_quarries:normal_quarry", "required": false },
+    { "id": "enhanced_quarries:enhanced_quarry", "required": false },
+    { "id": "enhanced_quarries:optimum_quarry", "required": false },
+    { "id": "enhanced_quarries:enhanced_optimum_quarry", "required": false },
+    { "id": "enhanced_quarries:fluid_quarry", "required": false },
+    { "id": "enhanced_quarries:fluid_optimum_quarry", "required": false },
+    { "id": "enhanced_quarries:normal_pump", "required": false },
+    { "id": "enhanced_quarries:enhanced_pump", "required": false },
+    { "id": "enhanced_quarries:normal_filler", "required": false },
+    { "id": "enhanced_quarries:enhanced_filler", "required": false },
+    { "id": "enhanced_quarries:normal_builder", "required": false },
+    { "id": "tesseract:tesseract", "required": false },
+    { "id": "entangled:block", "required": false },
+    { "id": "ae2:spatial_io_port", "required": false },
+    { "id": "ae2:spatial_pylon", "required": false },
+    { "id": "ae2:spatial_anchor", "required": false },
+    { "id": "ae2:quantum_ring", "required": false },
+    { "id": "ae2:quantum_link", "required": false },
+    { "id": "powah:ender_cell_starter", "required": false },
+    { "id": "powah:ender_cell_basic", "required": false },
+    { "id": "powah:ender_cell_hardened", "required": false },
+    { "id": "powah:ender_cell_blazing", "required": false },
+    { "id": "powah:ender_cell_niotic", "required": false },
+    { "id": "powah:ender_cell_spirited", "required": false },
+    { "id": "powah:ender_cell_nitro", "required": false },
+    { "id": "powah:ender_gate_starter", "required": false },
+    { "id": "powah:ender_gate_basic", "required": false },
+    { "id": "powah:ender_gate_hardened", "required": false },
+    { "id": "powah:ender_gate_blazing", "required": false },
+    { "id": "powah:ender_gate_niotic", "required": false },
+    { "id": "powah:ender_gate_spirited", "required": false },
+    { "id": "powah:ender_gate_nitro", "required": false },
+    { "id": "enderio:powered_spawner", "required": false },
+    { "id": "enderio:vacuum_chest", "required": false },
+    { "id": "enderio:xp_vacuum", "required": false },
+    { "id": "enderio:farming_station", "required": false }
   ]
 }

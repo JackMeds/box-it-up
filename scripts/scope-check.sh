@@ -4,7 +4,10 @@
 # 每个文件必须匹配 GATE 允许路径(** 跨目录, * 单段)。S0 放行全部。
 # 非 S0: docs/API_ANCHORS.md 相对 BASE 不得删除/篡改已有非空行(只准末尾追加)。
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
-GATE="${1:?usage: scope-check.sh <GATE> [BASE_REF]}"; BASE="${2:-stage0}"
+GATE="${1:?usage: scope-check.sh <GATE> [BASE_REF]}"
+if [ -n "${2:-}" ]; then BASE="$2"
+elif git rev-parse -q --verify "stage0-cr1^{commit}" >/dev/null 2>&1; then BASE="stage0-cr1"
+else BASE="stage0"; fi
 P="src/main/java/$FF_PKG"
 COMMON=("docs/API_ANCHORS.md" "docs/IDEAS.md" "progress/**")
 case "$GATE" in
@@ -13,7 +16,7 @@ case "$GATE" in
   B) ALLOW=("$P/profiling/**" "${COMMON[@]}");;
   C) ALLOW=("$P/client/**" "$P/mixin/client/**" "src/main/resources/freezefactory.client.mixins.json" "${COMMON[@]}");;
   D) ALLOW=("$P/compat/jade/**" "${COMMON[@]}");;
-  COMPAT-TESTS) ALLOW=("src/compatTest/**" "build.gradle" "docs/HUMAN_CHECKLIST.md" "${COMMON[@]}");;
+  COMPAT-TESTS) ALLOW=("src/compatTest/**" "build.gradle" "docs/HUMAN_CHECKLIST.md" "docs/COMPAT_MODS.md" "${COMMON[@]}");;
   S2) ALLOW=("$P/**" "src/main/resources/META-INF/**" "src/main/resources/freezefactory.*.mixins.json" "src/compatTest/**" "build.gradle" "README.md" "docs/HUMAN_CHECKLIST.md" "${COMMON[@]}");;
   COMPAT) ALLOW=("docs/COMPAT_RESULTS.md" "${COMMON[@]}");;
   FIX-*)
