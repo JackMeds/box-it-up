@@ -17,8 +17,10 @@ import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.Hopper;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.neoforged.neoforge.capabilities.Capabilities;
 
 /**
@@ -74,11 +76,11 @@ final class BoundaryAudit {
                 || hasContainerOnFace(level, outer, towardBox))) {
             return true;
         }
-        // ② hopper / dropper / dispenser / crafter (vanilla or any modded subclass, e.g. copper hoppers) pointing into
-        //    the box, incl. a hopper right below pulling up
+        // ② hopper / dropper / dispenser / crafter (vanilla or any modded subclass, e.g. copper hoppers or 0-slot
+        //    Hopper/HopperBlockEntity chutes) pointing into the box, incl. a hopper right below pulling up
         Block outerBlock = outerState.getBlock();
-        if (outerBlock instanceof HopperBlock && outerState.hasProperty(BlockStateProperties.FACING_HOPPER)) {
-            if (outerState.getValue(BlockStateProperties.FACING_HOPPER) == towardBox || out == Direction.DOWN) {
+        if (outerBlock instanceof HopperBlock || level.getBlockEntity(outer) instanceof Hopper) {
+            if (isHopperLeak(outerState, out, towardBox, innerHasBlockEntity)) {
                 return true;
             }
         } else if (outerBlock instanceof DispenserBlock && outerState.hasProperty(BlockStateProperties.FACING)) {
@@ -111,6 +113,20 @@ final class BoundaryAudit {
             return c.getContainerSize() > 0;
         }
         return false;
+    }
+
+    private static boolean isHopperLeak(BlockState outerState, Direction out, Direction towardBox,
+            boolean innerHasBlockEntity) {
+        if (out == Direction.DOWN) {
+            return true;
+        }
+        EnumProperty<Direction> facingProp = outerState.hasProperty(BlockStateProperties.FACING_HOPPER)
+                ? BlockStateProperties.FACING_HOPPER
+                : outerState.hasProperty(BlockStateProperties.FACING) ? BlockStateProperties.FACING : null;
+        if (facingProp != null) {
+            return outerState.getValue(facingProp) == towardBox;
+        }
+        return out == Direction.UP || innerHasBlockEntity;
     }
 
     /** Comparator whose FACING points toward the box: it reads {@code pos.relative(FACING)}. */

@@ -1,0 +1,4 @@
+src/main/java/dev/jackmeds/freezefactory/server/BoundaryAudit.java
+src/compatTest/**
+docs/COMPAT_MODS.md
+docs/HUMAN_CHECKLIST.md
