@@ -9,11 +9,14 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ComparatorBlock;
 import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -62,11 +65,13 @@ final class BoundaryAudit {
             Direction out) {
         Direction towardBox = out.getOpposite();
         BlockState outerState = level.getBlockState(outer);
-        // ① outer neighbour exposes an item / fluid / energy capability on the face toward the box, inner has a BE
+        // ① outer neighbour exposes an item / fluid / energy capability (or Container BE) on the face toward the box,
+        //    and inner has a BE
         if (innerHasBlockEntity
                 && (level.getCapability(Capabilities.Item.BLOCK, outer, towardBox) != null
                 || level.getCapability(Capabilities.Fluid.BLOCK, outer, towardBox) != null
-                || level.getCapability(Capabilities.Energy.BLOCK, outer, towardBox) != null)) {
+                || level.getCapability(Capabilities.Energy.BLOCK, outer, towardBox) != null
+                || hasContainerOnFace(level, outer, towardBox))) {
             return true;
         }
         // ② hopper / dropper / dispenser / crafter (vanilla or any modded subclass, e.g. copper hoppers) pointing into
@@ -92,6 +97,18 @@ final class BoundaryAudit {
         if (outerState.isRedstoneConductor(level, outer)) {
             BlockPos further = outer.relative(out);
             return isComparatorFacing(level.getBlockState(further), towardBox);
+        }
+        return false;
+    }
+
+    private static boolean hasContainerOnFace(ServerLevel level, BlockPos outer, Direction towardBox) {
+        BlockEntity be = level.getBlockEntity(outer);
+        if (be instanceof WorldlyContainer wc) {
+            int[] slots = wc.getSlotsForFace(towardBox);
+            return slots != null && slots.length > 0;
+        }
+        if (be instanceof Container c) {
+            return c.getContainerSize() > 0;
         }
         return false;
     }
