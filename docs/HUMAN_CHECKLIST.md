@@ -1,6 +1,6 @@
 # FreezeFactory 人工终审与第三方模组兼容检查单（HUMAN_CHECKLIST）
 
-本文档提供 **PLAN §10 交付后最终人工验收清单（10–15 分钟）** 与 **第三方模组客户端/人工终审检查单（视觉与压测场景）**。所有无头可判定的服务端逻辑与 `scripts/compat-mods.conf` 中的 **29 个模组** 服务端兼容用例均已由 `./gradlew runGameTestServer` 与 `scripts/compat.sh`（`src/compatTest/`）自动门禁覆盖；本清单聚焦于客户端视觉表现、HUD 可读性、热加载/GUI 交互以及真实客户端帧率/MSPT 压测。
+本文档提供 **PLAN §10 交付后最终人工验收清单（10–15 分钟）** 与 **第三方模组客户端/人工终审检查单（视觉与压测场景）**。所有无头可判定的服务端逻辑与 `scripts/compat-mods.conf` 中的 **28 个活跃模组** 服务端兼容用例（另有 `enhanced-quarries` 因 `MOD_SELF_CRASH` 按 `PLAN §8.3` 剔除）均已由 `./gradlew runGameTestServer` 与 `scripts/compat.sh`（`src/compatTest/`）自动门禁覆盖；本清单聚焦于客户端视觉表现、HUD 可读性、热加载/GUI 交互以及真实客户端帧率/MSPT 压测。
 
 ---
 
@@ -81,7 +81,7 @@
 
 ## 二、第三方模组客户端/人工终审检查单（视觉与压测补充）
 
-> **说明**：`scripts/compat-mods.conf` 中的 **29 个模组**（涵盖原 8 个基线模组 + `powah` 充能闭环 + `mekanism-core`、`mekanism-generators`、`enderio`、`ae2-core`、`energizedpower`、`moderndynamics`、`rftoolspower`、`rftoolsutility`、`rftoolsbuilder`、`xnet`、`integratedtunnels`、`sophisticated-storage`、`storagedrawers`、`toms-storage`、`easy-villagers`、`easy-mob-farm`、`hoppergadgetry`、`simple-copper-pipes`、`tesseract`、`entangled`、`enhanced-quarries`）的服务端边界审计、Capability 隔离与冻结/解冻逻辑已由 `src/compatTest/` 无头 GameTest 套件自动验证。以下保留需要人工视觉确认、GUI 交互或真实客户端性能压测的补充场景（M1–M4 为可选 GUI/视觉复核，M5–M6 为客户端必检）。
+> **说明**：`scripts/compat-mods.conf` 中的 **28 个活跃模组**（涵盖原 8 个基线模组 + `powah` 充能闭环 + `mekanism-core`、`mekanism-generators`、`enderio`、`ae2-core`、`energizedpower`、`moderndynamics`、`rftoolspower`、`rftoolsutility`、`rftoolsbuilder`、`xnet`、`integratedtunnels`、`sophisticated-storage`、`storagedrawers`、`toms-storage`、`easy-villagers`、`easy-mob-farm`、`hoppergadgetry`、`simple-copper-pipes`、`tesseract`、`entangled`；另有 `enhanced-quarries` 因 `MOD_SELF_CRASH` 按 `PLAN §8.3` 剔除）的服务端边界审计、Capability 隔离与冻结/解冻逻辑已由 `src/compatTest/` 无头 GameTest 套件自动验证。以下保留需要人工视觉确认、GUI 交互或真实客户端性能压测的补充场景（M1–M4 为可选 GUI/视觉复核，M5–M6 为客户端必检）。
 
 ### 场景 M1：`Sophisticated Storage`（精妙存储）— 盒内带压缩升级木桶/箱子（9:1 压块）
 - **涉及模组**：`sophisticatedstorage` + 前置 `sophisticatedcore`

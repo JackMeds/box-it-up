@@ -382,7 +382,8 @@ public final class CompatModGameTests {
         // (c) powah:reactor_starter registry/placement check
         BlockPos reactorCheckPos = arena.pos(4, 2, 4);
         arena.setBlock(reactorCheckPos, reactorStarter);
-        helper.assertBlockPresent(reactorStarter, reactorCheckPos);
+        helper.assertTrue(level.getBlockState(reactorCheckPos).is(reactorStarter),
+                "FF_FAULT: Expected powah:reactor_starter at " + reactorCheckPos);
         arena.setBlock(reactorCheckPos, Blocks.AIR);
 
         // In-box energizing loop: furnator_starter -> energy_cable_starter -> energizing_rod_starter -> energizing_orb
@@ -398,9 +399,9 @@ public final class CompatModGameTests {
 
         arena.setBlock(furnatorPos, furnatorStarter);
         arena.setBlock(cablePos, energyCable);
-        // Place energizing_orb BEFORE energizing_rod_starter so onPlace auto-links orbPos
+        // Place energizing_orb BEFORE energizing_rod_starter so onPlace auto-links orbPos; face rod WEST toward cablePos
         arena.setBlock(orbPos, energizingOrb);
-        arena.setBlock(rodPos, energizingRod);
+        arena.setBlock(rodPos, CompatTestSupport.withFacing(energizingRod, Direction.WEST));
 
         CompatTestSupport.assertValidAndClean(helper, control, level, controllerPos, box, "powah in-box loop");
 

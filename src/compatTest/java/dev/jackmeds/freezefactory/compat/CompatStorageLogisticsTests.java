@@ -185,6 +185,7 @@ public final class CompatStorageLogisticsTests {
         ServerLevel level = arena.level();
 
         Block inventoryConnector = CompatTestSupport.requireBlock(helper, "toms_storage", "inventory_connector");
+        Block inventoryCable = CompatTestSupport.requireBlock(helper, "toms_storage", "inventory_cable");
         Block basicHopper = CompatTestSupport.requireBlock(helper, "toms_storage", "basic_inventory_hopper");
 
         CompatTestSupport.assertExternalLeak(
@@ -202,14 +203,27 @@ public final class CompatStorageLogisticsTests {
         BlockPos outputPortPos = arena.pos(7, 1, 7);
         SealBox box = CompatTestSupport.buildFrame(arena, controllerPos, inputPortPos, outputPortPos);
 
-        BlockPos srcChestPos = arena.pos(4, 4, 4);
-        BlockPos connectorPos = arena.pos(4, 3, 4);
+        // srcChest -> inventory_connector -> inventory_cable -> basic_inventory_hopper -> dstChest
+        // (basic_inventory_hopper requires at least one side to be an inventory_cable network, not a direct Cap)
+        BlockPos srcChestPos = arena.pos(5, 4, 4);
+        BlockPos connectorPos = arena.pos(4, 4, 4);
+        BlockPos cablePos = arena.pos(4, 3, 4);
         BlockPos tomsHopperPos = arena.pos(4, 2, 4);
         BlockPos dstChestPos = arena.pos(4, 1, 4);
 
         arena.setBlock(srcChestPos, Blocks.CHEST);
         arena.setBlock(connectorPos, inventoryConnector);
         arena.setBlock(tomsHopperPos, CompatTestSupport.withFacing(basicHopper, Direction.DOWN));
+        arena.setBlock(cablePos, inventoryCable);
+        BlockEntity hopperBe = level.getBlockEntity(tomsHopperPos);
+        helper.assertTrue(hopperBe != null, "FF_FAULT: Missing BasicInventoryHopperBlockEntity in toms_storage");
+        try {
+            hopperBe.getClass().getMethod("setFilter", ItemStack.class)
+                    .invoke(hopperBe, new ItemStack(Items.IRON_INGOT));
+        } catch (ReflectiveOperationException ex) {
+            helper.fail("FF_FAULT: Failed to configure filter on toms_storage:basic_inventory_hopper: " + ex);
+            return;
+        }
         arena.setBlock(dstChestPos, Blocks.CHEST);
 
         CompatTestSupport.assertValidAndClean(helper, control, level, controllerPos, box, "toms_storage loop");
@@ -222,10 +236,12 @@ public final class CompatStorageLogisticsTests {
         AtomicInteger frozenDstCount = new AtomicInteger(0);
 
         helper.startSequence()
-                .thenExecuteAfter(25, () -> {
+                .thenWaitUntil(() -> {
                     int moved = SingleChunkArena.countItem(dstChest, Items.IRON_INGOT);
                     helper.assertTrue(moved > 0,
                             "FF_FAULT: toms_storage basic_inventory_hopper failed to move items before freeze");
+                })
+                .thenExecute(() -> {
                     control.isolate(level, box);
                     control.freeze(level, box);
                     helper.assertTrue(FFServices.query().isTickerReplaced(level, tomsHopperPos),
@@ -240,12 +256,12 @@ public final class CompatStorageLogisticsTests {
                     control.unfreeze(level, controllerPos);
                     control.deisolate(level, controllerPos);
                 })
-                .thenExecuteAfter(25, () -> {
+                .thenWaitUntil(() -> {
                     int afterUnfreeze = SingleChunkArena.countItem(dstChest, Items.IRON_INGOT);
                     helper.assertTrue(afterUnfreeze > frozenDstCount.get(),
                             "FF_FAULT: toms_storage did not resume moving items after unfreeze");
-                    SealDataAccess.remove(level, controllerPos);
                 })
+                .thenExecute(() -> SealDataAccess.remove(level, controllerPos))
                 .thenSucceed();
     }
 
@@ -551,21 +567,6 @@ public final class CompatStorageLogisticsTests {
 
         Block entangledBlock = CompatTestSupport.requireBlock(helper, "entangled", "block");
         CompatTestSupport.assertBlacklistedViaCreate(helper, arena, control, entangledBlock, "entangled:block");
-        helper.succeed();
-    }
-
-    public static void enhancedQuarries(GameTestHelper helper) {
-        helper.testInfo.getTestInstanceBlockEntity().removeBarriers();
-        FFConfig.useTestDefaults();
-        SingleChunkArena arena = SingleChunkArena.prepare(helper);
-        SealControl control = CompatTestSupport.requireControl(helper);
-
-        Block normalQuarry = CompatTestSupport.requireBlock(helper, "enhanced_quarries", "normal_quarry");
-        Block normalPump = CompatTestSupport.requireBlock(helper, "enhanced_quarries", "normal_pump");
-        CompatTestSupport.assertBlacklistedViaCreate(
-                helper, arena, control, normalQuarry, "enhanced_quarries:normal_quarry");
-        CompatTestSupport.assertBlacklistedViaCreate(
-                helper, arena, control, normalPump, "enhanced_quarries:normal_pump");
         helper.succeed();
     }
 }

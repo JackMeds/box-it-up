@@ -116,7 +116,7 @@ public final class CompatTechFactoryTests {
                     control.deisolate(level, controllerPos);
                 })
                 .thenWaitUntil(() -> {
-                    long ingots = CompatTestSupport.countItemCap(level, smelterPos, Direction.EAST, Items.IRON_INGOT);
+                    long ingots = CompatTestSupport.countItemCap(level, smelterPos, Direction.WEST, Items.IRON_INGOT);
                     helper.assertTrue(ingots > 0L,
                             "FF_FAULT: Mekanism energized_smelter did not produce iron_ingot after unfreeze");
                 })
@@ -142,7 +142,8 @@ public final class CompatTechFactoryTests {
         BlockPos checkPos = arena.pos(4, 2, 4);
         for (Block b : new Block[]{fissionCasing, fissionPort, fusionController, turbineValve}) {
             arena.setBlock(checkPos, b);
-            helper.assertBlockPresent(b, checkPos);
+            helper.assertTrue(level.getBlockState(checkPos).is(b),
+                    "FF_FAULT: Expected " + b + " at " + checkPos);
             arena.setBlock(checkPos, Blocks.AIR);
         }
 
@@ -166,6 +167,9 @@ public final class CompatTechFactoryTests {
 
         CompatTestSupport.assertValidAndClean(
                 helper, control, level, controllerPos, box, "mekanismgenerators heat_generator");
+
+        int heatCoalIn = CompatTestSupport.insertItemCap(level, heatGenPos, Direction.UP, Items.COAL, 8);
+        helper.assertTrue(heatCoalIn == 8, "FF_FAULT: Expected mekanismgenerators:heat_generator to accept coal");
 
         AtomicReference<Long> frozenSmelterEnergy = new AtomicReference<>(0L);
         AtomicReference<CompoundTag> frozenHeatGenSnap = new AtomicReference<>();
@@ -209,14 +213,14 @@ public final class CompatTechFactoryTests {
         ServerLevel level = arena.level();
 
         Block poweredSpawner = CompatTestSupport.requireBlock(helper, "enderio", "powered_spawner");
-        Block basicCapBank = CompatTestSupport.requireBlock(helper, "enderio", "basic_capacitor_bank");
+        Block alloySmelter = CompatTestSupport.requireBlock(helper, "enderio", "alloy_smelter");
         Block stirlingGen = CompatTestSupport.requireBlock(helper, "enderio", "stirling_generator");
         Item basicCapacitor = CompatTestSupport.requireItem(helper, "enderio", "basic_capacitor");
 
         // (a) Blacklisted
         CompatTestSupport.assertBlacklistedViaCreate(helper, arena, control, poweredSpawner, "enderio:powered_spawner");
 
-        // (b) External capacitor bank -> BOUNDARY_LEAK
+        // (b) External alloy_smelter -> BOUNDARY_LEAK
         CompatTestSupport.assertExternalLeak(
                 helper,
                 arena,
@@ -224,57 +228,60 @@ public final class CompatTechFactoryTests {
                 arena.pos(3, 2, 4),
                 Blocks.FURNACE.defaultBlockState(),
                 arena.pos(2, 2, 4),
-                basicCapBank.defaultBlockState(),
-                "enderio:basic_capacitor_bank");
+                alloySmelter.defaultBlockState(),
+                "enderio:alloy_smelter");
 
-        // (c) In-box stirling_generator (with basic_capacitor + coal) -> basic_capacitor_bank
+        // (c) In-box stirling_generator (with basic_capacitor + coal) -> alloy_smelter (with basic_capacitor)
         BlockPos controllerPos = arena.pos(2, 1, 2);
         BlockPos inputPortPos = arena.pos(7, 5, 2);
         BlockPos outputPortPos = arena.pos(7, 1, 7);
         SealBox box = CompatTestSupport.buildFrame(arena, controllerPos, inputPortPos, outputPortPos);
 
         BlockPos stirlingPos = arena.pos(4, 2, 4);
-        BlockPos bankPos = arena.pos(5, 2, 4);
+        BlockPos smelterPos = arena.pos(5, 2, 4);
         arena.setBlock(stirlingPos, stirlingGen);
-        arena.setBlock(bankPos, basicCapBank);
+        arena.setBlock(smelterPos, alloySmelter);
 
         CompatTestSupport.assertValidAndClean(helper, control, level, controllerPos, box, "enderio stirling loop");
 
         int capInserted = CompatTestSupport.insertItemCap(level, stirlingPos, Direction.UP, basicCapacitor, 1);
         helper.assertTrue(capInserted == 1,
                 "FF_FAULT: Expected enderio:stirling_generator to accept enderio:basic_capacitor");
+        int smelterCapInserted = CompatTestSupport.insertItemCap(level, smelterPos, Direction.UP, basicCapacitor, 1);
+        helper.assertTrue(smelterCapInserted == 1,
+                "FF_FAULT: Expected enderio:alloy_smelter to accept enderio:basic_capacitor");
         int coalInserted = CompatTestSupport.insertItemCap(level, stirlingPos, Direction.UP, Items.COAL, 8);
         helper.assertTrue(coalInserted == 8, "FF_FAULT: Expected enderio:stirling_generator to accept coal");
 
-        AtomicReference<Long> frozenBankEnergy = new AtomicReference<>(0L);
+        AtomicReference<Long> frozenSmelterEnergy = new AtomicReference<>(0L);
         AtomicReference<CompoundTag> frozenStirlingSnap = new AtomicReference<>();
 
         helper.startSequence()
                 .thenExecuteAfter(15, () -> {
-                    long energy = CompatTestSupport.getEnergyAmount(level, bankPos, Direction.WEST);
+                    long energy = CompatTestSupport.getEnergyAmount(level, smelterPos, Direction.WEST);
                     helper.assertTrue(energy > 0L,
-                            "FF_FAULT: Expected EnderIO stirling_generator to push FE into basic_capacitor_bank");
+                            "FF_FAULT: Expected EnderIO stirling_generator to push FE into alloy_smelter");
                     control.isolate(level, box);
                     control.freeze(level, box);
                     helper.assertTrue(FFServices.query().isFrozen(level, stirlingPos),
                             "FF_FAULT: EnderIO stirling_generator must be frozen");
-                    frozenBankEnergy.set(CompatTestSupport.getEnergyAmount(level, bankPos, Direction.WEST));
+                    frozenSmelterEnergy.set(CompatTestSupport.getEnergyAmount(level, smelterPos, Direction.WEST));
                     frozenStirlingSnap.set(CompatTestSupport.snapshotBe(helper, level, stirlingPos, "stirling_generator"));
                 })
                 .thenExecuteAfter(40, () -> {
-                    long bankAfter40 = CompatTestSupport.getEnergyAmount(level, bankPos, Direction.WEST);
+                    long smelterAfter40 = CompatTestSupport.getEnergyAmount(level, smelterPos, Direction.WEST);
                     CompoundTag stirlingAfter40 =
                             CompatTestSupport.snapshotBe(helper, level, stirlingPos, "stirling_generator");
-                    helper.assertTrue(bankAfter40 == frozenBankEnergy.get(),
-                            "FF_FAULT: EnderIO capacitor bank FE changed while frozen");
+                    helper.assertTrue(smelterAfter40 == frozenSmelterEnergy.get(),
+                            "FF_FAULT: EnderIO alloy_smelter FE changed while frozen");
                     helper.assertTrue(stirlingAfter40.equals(frozenStirlingSnap.get()),
                             "FF_FAULT: EnderIO stirling_generator NBT mutated while frozen");
                     control.unfreeze(level, controllerPos);
                     control.deisolate(level, controllerPos);
                 })
                 .thenExecuteAfter(20, () -> {
-                    long resumedEnergy = CompatTestSupport.getEnergyAmount(level, bankPos, Direction.WEST);
-                    helper.assertTrue(resumedEnergy > frozenBankEnergy.get(),
+                    long resumedEnergy = CompatTestSupport.getEnergyAmount(level, smelterPos, Direction.WEST);
+                    helper.assertTrue(resumedEnergy > frozenSmelterEnergy.get(),
                             "FF_FAULT: EnderIO stirling_generator did not resume FE generation after unfreeze");
                     SealDataAccess.remove(level, controllerPos);
                 })
@@ -331,7 +338,7 @@ public final class CompatTechFactoryTests {
         BlockPos chargerPos = arena.pos(4, 2, 4);
         BlockPos genPos = arena.pos(4, 3, 4);
         arena.setBlock(chargerPos, CompatTestSupport.withFacing(charger, Direction.NORTH));
-        arena.setBlock(genPos, resonanceGen);
+        arena.setBlock(genPos, CompatTestSupport.withFacing(resonanceGen, Direction.UP));
 
         CompatTestSupport.assertValidAndClean(helper, control, level, controllerPos, box, "ae2 charger");
 
@@ -455,9 +462,9 @@ public final class CompatTechFactoryTests {
         SealControl control = CompatTestSupport.requireControl(helper);
         ServerLevel level = arena.level();
 
-        Block lvCable = CompatTestSupport.requireBlock(helper, "moderndynamics", "lv_cable");
+        Block itemPipe = CompatTestSupport.requireBlock(helper, "moderndynamics", "item_pipe");
 
-        // External lv_cable -> BOUNDARY_LEAK
+        // External item_pipe -> BOUNDARY_LEAK (MIEnergyCable returns null cap without MI; item_pipe exposes Item cap)
         CompatTestSupport.assertExternalLeak(
                 helper,
                 arena,
@@ -465,54 +472,59 @@ public final class CompatTechFactoryTests {
                 arena.pos(3, 2, 4),
                 Blocks.FURNACE.defaultBlockState(),
                 arena.pos(2, 2, 4),
-                lvCable.defaultBlockState(),
-                "moderndynamics:lv_cable");
+                itemPipe.defaultBlockState(),
+                "moderndynamics:item_pipe");
 
-        // In-box lv_cable line + isolation + freeze/unfreeze
+        // In-box item_pipe line -> chest + isolation + freeze/unfreeze
         BlockPos controllerPos = arena.pos(3, 1, 3);
         BlockPos inputPortPos = arena.pos(7, 5, 3);
         BlockPos outputPortPos = arena.pos(7, 1, 7);
         SealBox box = CompatTestSupport.buildFrame(arena, controllerPos, inputPortPos, outputPortPos);
 
-        BlockPos cableA = arena.pos(3, 2, 4); // on WEST surface of box
-        BlockPos cableB = arena.pos(4, 2, 4);
-        BlockPos cableC = arena.pos(5, 2, 4);
-        arena.setBlock(cableA, lvCable);
-        arena.setBlock(cableB, lvCable);
-        arena.setBlock(cableC, lvCable);
+        BlockPos pipeA = arena.pos(3, 2, 4); // on WEST surface of box
+        BlockPos pipeB = arena.pos(4, 2, 4);
+        BlockPos pipeC = arena.pos(5, 2, 4);
+        BlockPos dstChestPos = arena.pos(6, 2, 4);
+        arena.setBlock(pipeA, itemPipe);
+        arena.setBlock(pipeB, itemPipe);
+        arena.setBlock(pipeC, itemPipe);
+        arena.setBlock(dstChestPos, Blocks.CHEST);
 
-        CompatTestSupport.assertValidAndClean(helper, control, level, controllerPos, box, "moderndynamics lv_cable");
+        CompatTestSupport.assertValidAndClean(helper, control, level, controllerPos, box, "moderndynamics item_pipe");
 
         helper.startSequence()
                 .thenExecuteAfter(5, () -> {
-                    int inserted = CompatTestSupport.insertEnergyCap(level, cableA, Direction.EAST, 500);
-                    helper.assertTrue(inserted > 0,
-                            "FF_FAULT: Expected moderndynamics:lv_cable to accept FE internally");
-                    int extracted = CompatTestSupport.extractEnergyCap(level, cableC, Direction.EAST, 100);
-                    helper.assertTrue(extracted > 0,
-                            "FF_FAULT: Expected FE inserted at cableA to be extractable at cableC");
+                    int inserted = CompatTestSupport.insertItemCap(
+                            level, pipeA, Direction.EAST, Items.IRON_INGOT, 4);
+                    helper.assertTrue(inserted == 4,
+                            "FF_FAULT: Expected moderndynamics:item_pipe to accept 4 iron_ingot internally");
 
                     control.isolate(level, box);
-                    helper.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, cableA, Direction.WEST) == null,
-                            "FF_FAULT: isolate must block external Energy capability on surface lv_cable");
-                    helper.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, cableA, Direction.EAST) != null,
-                            "FF_FAULT: isolate must allow internal Energy capability on lv_cable");
+                    helper.assertTrue(level.getCapability(Capabilities.Item.BLOCK, pipeA, Direction.WEST) == null,
+                            "FF_FAULT: isolate must block external Item capability on surface item_pipe");
+                    helper.assertTrue(level.getCapability(Capabilities.Item.BLOCK, pipeA, Direction.EAST) != null,
+                            "FF_FAULT: isolate must allow internal Item capability on item_pipe");
 
                     control.freeze(level, box);
-                    helper.assertTrue(FFServices.query().isFrozen(level, cableA),
-                            "FF_FAULT: moderndynamics:lv_cable must report isFrozen=true");
+                    helper.assertTrue(FFServices.query().isFrozen(level, pipeA),
+                            "FF_FAULT: moderndynamics:item_pipe must report isFrozen=true");
                 })
                 .thenExecuteAfter(20, () -> {
                     control.unfreeze(level, controllerPos);
                     control.deisolate(level, controllerPos);
                 })
                 .thenExecuteAfter(5, () -> {
-                    int inserted = CompatTestSupport.insertEnergyCap(level, cableA, Direction.EAST, 400);
-                    int extracted = CompatTestSupport.extractEnergyCap(level, cableC, Direction.EAST, 100);
-                    helper.assertTrue(inserted > 0 && extracted > 0,
-                            "FF_FAULT: moderndynamics:lv_cable FE transfer failed after unfreeze");
-                    SealDataAccess.remove(level, controllerPos);
+                    int insertedAfter = CompatTestSupport.insertItemCap(
+                            level, pipeA, Direction.EAST, Items.GOLD_INGOT, 4);
+                    helper.assertTrue(insertedAfter == 4,
+                            "FF_FAULT: moderndynamics:item_pipe Item transfer failed after unfreeze");
                 })
+                .thenWaitUntil(() -> {
+                    long gold = CompatTestSupport.countItemCap(level, dstChestPos, Direction.WEST, Items.GOLD_INGOT);
+                    helper.assertTrue(gold == 4L,
+                            "FF_FAULT: moderndynamics:item_pipe did not deliver gold_ingot to chest after unfreeze");
+                })
+                .thenExecute(() -> SealDataAccess.remove(level, controllerPos))
                 .thenSucceed();
     }
 
@@ -526,6 +538,7 @@ public final class CompatTechFactoryTests {
         Block dimensionalCell = CompatTestSupport.requireBlock(helper, "rftoolspower", "dimensionalcell");
         Block cell1 = CompatTestSupport.requireBlock(helper, "rftoolspower", "cell1");
         Block coalGen = CompatTestSupport.requireBlock(helper, "rftoolspower", "coalgenerator");
+        Block machineInfuser = CompatTestSupport.requireBlock(helper, "rftoolsbase", "machine_infuser");
 
         CompatTestSupport.assertBlacklistedViaCreate(helper, arena, control, dimensionalCell, "rftoolspower:dimensionalcell");
         CompatTestSupport.assertExternalLeak(
@@ -544,43 +557,43 @@ public final class CompatTechFactoryTests {
         SealBox box = CompatTestSupport.buildFrame(arena, controllerPos, inputPortPos, outputPortPos);
 
         BlockPos genPos = arena.pos(4, 2, 4);
-        BlockPos cellPos = arena.pos(5, 2, 4);
+        BlockPos infuserPos = arena.pos(5, 2, 4);
         arena.setBlock(genPos, coalGen);
-        arena.setBlock(cellPos, cell1);
+        arena.setBlock(infuserPos, machineInfuser);
 
         CompatTestSupport.assertValidAndClean(helper, control, level, controllerPos, box, "rftoolspower coalgenerator");
 
         int coalIn = CompatTestSupport.insertItemCap(level, genPos, Direction.UP, Items.COAL, 8);
         helper.assertTrue(coalIn == 8, "FF_FAULT: Expected rftoolspower:coalgenerator to accept coal");
 
-        AtomicReference<Long> frozenCellEnergy = new AtomicReference<>(0L);
+        AtomicReference<Long> frozenInfuserEnergy = new AtomicReference<>(0L);
         AtomicReference<CompoundTag> frozenGenSnap = new AtomicReference<>();
 
         helper.startSequence()
                 .thenExecuteAfter(15, () -> {
-                    long energy = CompatTestSupport.getEnergyAmount(level, cellPos, Direction.WEST);
+                    long energy = CompatTestSupport.getEnergyAmount(level, infuserPos, Direction.WEST);
                     helper.assertTrue(energy > 0L,
-                            "FF_FAULT: Expected rftoolspower:coalgenerator to push FE into cell1");
+                            "FF_FAULT: Expected rftoolspower:coalgenerator to push FE into rftoolsbase:machine_infuser");
                     control.isolate(level, box);
                     control.freeze(level, box);
                     helper.assertTrue(FFServices.query().isTickerReplaced(level, genPos),
                             "FF_FAULT: rftoolspower:coalgenerator ticker must be replaced");
-                    frozenCellEnergy.set(CompatTestSupport.getEnergyAmount(level, cellPos, Direction.WEST));
+                    frozenInfuserEnergy.set(CompatTestSupport.getEnergyAmount(level, infuserPos, Direction.WEST));
                     frozenGenSnap.set(CompatTestSupport.snapshotBe(helper, level, genPos, "coalgenerator"));
                 })
                 .thenExecuteAfter(40, () -> {
-                    long energyAfter40 = CompatTestSupport.getEnergyAmount(level, cellPos, Direction.WEST);
+                    long energyAfter40 = CompatTestSupport.getEnergyAmount(level, infuserPos, Direction.WEST);
                     CompoundTag genAfter40 = CompatTestSupport.snapshotBe(helper, level, genPos, "coalgenerator");
-                    helper.assertTrue(energyAfter40 == frozenCellEnergy.get(),
-                            "FF_FAULT: rftoolspower:cell1 FE changed while frozen");
+                    helper.assertTrue(energyAfter40 == frozenInfuserEnergy.get(),
+                            "FF_FAULT: rftoolsbase:machine_infuser FE changed while frozen");
                     helper.assertTrue(genAfter40.equals(frozenGenSnap.get()),
                             "FF_FAULT: rftoolspower:coalgenerator NBT mutated while frozen");
                     control.unfreeze(level, controllerPos);
                     control.deisolate(level, controllerPos);
                 })
                 .thenExecuteAfter(20, () -> {
-                    long resumed = CompatTestSupport.getEnergyAmount(level, cellPos, Direction.WEST);
-                    helper.assertTrue(resumed > frozenCellEnergy.get(),
+                    long resumed = CompatTestSupport.getEnergyAmount(level, infuserPos, Direction.WEST);
+                    helper.assertTrue(resumed > frozenInfuserEnergy.get(),
                             "FF_FAULT: rftoolspower:coalgenerator did not resume FE generation after unfreeze");
                     SealDataAccess.remove(level, controllerPos);
                 })
@@ -717,23 +730,26 @@ public final class CompatTechFactoryTests {
         int energyIn = CompatTestSupport.insertEnergyCap(level, xnetCtrlPos, Direction.EAST, 1000);
         helper.assertTrue(energyIn > 0, "FF_FAULT: Expected xnet:controller to accept FE internally");
 
-        control.isolate(level, box);
-        helper.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, xnetCtrlPos, Direction.WEST) == null,
-                "FF_FAULT: isolate must block external Energy capability on xnet:controller");
-        helper.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, xnetCtrlPos, Direction.EAST) != null,
-                "FF_FAULT: isolate must preserve internal Energy capability on xnet:controller");
-
-        control.freeze(level, box);
-        helper.assertTrue(FFServices.query().isFrozen(level, xnetCtrlPos),
-                "FF_FAULT: xnet:controller must report isFrozen=true");
-        helper.assertTrue(FFServices.query().isTickerReplaced(level, xnetCtrlPos),
-                "FF_FAULT: xnet:controller ticker must be replaced");
-        CompoundTag frozenSnap = CompatTestSupport.snapshotBe(helper, level, xnetCtrlPos, "xnet:controller");
+        AtomicReference<CompoundTag> frozenSnap = new AtomicReference<>();
 
         helper.startSequence()
+                .thenExecuteAfter(5, () -> {
+                    control.isolate(level, box);
+                    helper.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, xnetCtrlPos, Direction.WEST) == null,
+                            "FF_FAULT: isolate must block external Energy capability on xnet:controller");
+                    helper.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, xnetCtrlPos, Direction.EAST) != null,
+                            "FF_FAULT: isolate must preserve internal Energy capability on xnet:controller");
+
+                    control.freeze(level, box);
+                    helper.assertTrue(FFServices.query().isFrozen(level, xnetCtrlPos),
+                            "FF_FAULT: xnet:controller must report isFrozen=true");
+                    helper.assertTrue(FFServices.query().isTickerReplaced(level, xnetCtrlPos),
+                            "FF_FAULT: xnet:controller ticker must be replaced");
+                    frozenSnap.set(CompatTestSupport.snapshotBe(helper, level, xnetCtrlPos, "xnet:controller"));
+                })
                 .thenExecuteAfter(40, () -> {
                     CompoundTag after40 = CompatTestSupport.snapshotBe(helper, level, xnetCtrlPos, "xnet:controller");
-                    helper.assertTrue(after40.equals(frozenSnap),
+                    helper.assertTrue(after40.equals(frozenSnap.get()),
                             "FF_FAULT: xnet:controller NBT mutated while frozen");
                     control.unfreeze(level, controllerPos);
                     control.deisolate(level, controllerPos);

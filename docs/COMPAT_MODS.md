@@ -1,14 +1,14 @@
-# FreezeFactory 第三方模组兼容矩阵（26.3 NeoForge 实查 — 29 模组全覆盖）
+# FreezeFactory 第三方模组兼容矩阵（26.3 NeoForge 实查 — 28 活跃模组 + 1 例 MOD_SELF_CRASH）
 
 > 核实日期：2026-11-13  
 > 环境基准：Minecraft 26.3, NeoForge 26.3.0.102, Java 25  
-> 数据来源：Modrinth API v2、官方 GitHub 仓库源码编译（`BUILDER-GIT`）、`run/compat-jars/`（43 个已校验 jar）
+> 数据来源：Modrinth API v2、官方 GitHub 仓库源码编译（`BUILDER-GIT`）、`run/compat-jars/`（含前置依赖 jar）
 
 ---
 
-## 1. 全量 29 模组无头自动化兼容矩阵（`scripts/compat-mods.conf`）
+## 1. 无头自动化兼容矩阵（`scripts/compat-mods.conf`，28 个活跃模组）
 
-全部 29 个条目均已在 `src/compatTest/java/dev/jackmeds/freezefactory/compat/FFCompatGameTests.java` 注册 `CompatEntry`（严格匹配 `slug` / `modId` 且 fail-closed），并在 `run/compat-jars/` 中放置对应 `<slug>*.jar` 与前置依赖 jar（共 43 个 jar）。
+28 个活跃条目均已在 `src/compatTest/java/dev/jackmeds/freezefactory/compat/FFCompatGameTests.java` 注册 `CompatEntry`（严格匹配 `slug` / `modId` 且 fail-closed），并在 `run/compat-jars/` 中放置对应 `<slug>*.jar` 与前置依赖 jar；`enhanced-quarries` 因 `MOD_SELF_CRASH`（`FF_COMPAT_NO_FF=1` 基线即在 FML 阶段自崩溃）按 `PLAN §8.3` 移出 `scripts/compat-mods.conf` 与 `FFCompatGameTests.ENTRIES`（其黑名单方块 ID 仍保留在 `seal_blacklist.json` 中）。
 
 | # | 模组名 | `slug` (`compat-mods.conf`) | `modId` | 26.3 版本 / Jar 文件 | 必选前置 `slug` | 测试方式 | 测试场景与核心断言 |
 |---|---|---|---|---|---|---|---|
@@ -22,25 +22,26 @@
 | 8 | Alternate Current | `alternate-current` | `alternate_current` | `1.9.0` (`alternate-current-mc26.3-1.9.0.jar`) | 无 | AUTO | 红石性能优化共存 + 盒内红石/中继器/熔炉 40 gt 冻结与 20 gt 恢复 |
 | 9 | Mekanism | `mekanism-core` | `mekanism` | `10.8.0` (`mekanism-core-26.3-10.8.0.homebaked.jar`) | 无 | AUTO | `digital_miner` / `dimensional_stabilizer` / `quantum_entangloporter` → `BLACKLISTED_BLOCK`；外部 `basic_universal_cable` / `basic_logistical_transporter` → `BOUNDARY_LEAK`；盒内 `energized_smelter`（`applyComponentsFromItemStack` 填充 `SIDE_CONFIG`）通电烧炼 `iron_ore`，40 gt 冻结停滞与解冻产出 `iron_ingot` |
 | 10 | Mekanism Generators | `mekanism-generators` | `mekanismgenerators` | `10.8.0` (`mekanism-generators-26.3-10.8.0.homebaked.jar`) | `mekanism-core` | AUTO | 核电/涡轮方块（`fission_reactor_casing`/`port`, `fusion_reactor_controller`, `turbine_valve`）注册放置；盒内 `heat_generator`（熔岩增效）向 `energized_smelter` 供电、40 gt 冻结停滞与解冻恢复 |
-| 11 | Ender IO | `enderio` | `enderio` | `1.0.0.0-26.3+ff2e8db6bc` (`enderio-1.0.0.0-26.3+ff2e8db6bc.jar`) | 无 | AUTO | `powered_spawner` → `BLACKLISTED_BLOCK`；外部 `basic_capacitor_bank` → `BOUNDARY_LEAK`；盒内 `stirling_generator`（装填 `basic_capacitor` + 煤炭）向电容库供电、40 gt 冻结停滞与解冻恢复 |
+| 11 | Ender IO | `enderio` | `enderio` | `1.0.0.0-26.3+ff2e8db6bc` (`enderio-1.0.0.0-26.3+ff2e8db6bc.jar`) | 无 | AUTO | `powered_spawner` → `BLACKLISTED_BLOCK`；外部 `alloy_smelter` → `BOUNDARY_LEAK`；盒内 `stirling_generator`（装填 `basic_capacitor` + 煤炭）向 `alloy_smelter` 供电、40 gt 冻结停滞与解冻恢复 |
 | 12 | Applied Energistics 2 | `ae2-core` | `ae2` | `26.3.1-alpha` (`ae2-core-26.3.1-alpha.jar`) | `guideme` | AUTO | `spatial_anchor` / `spatial_io_port` / `quantum_ring` → `BLACKLISTED_BLOCK`；外部 `charger` / `inscriber` → `BOUNDARY_LEAK`；盒内 `charger` + `crystal_resonance_generator` 充能 `certus_quartz_crystal`→`charged_certus_quartz_crystal`（含 40 gt 冻结检验与解冻完成） |
 | 13 | Energized Power | `energizedpower` | `energizedpower` | `3.0.7+26.3.x` (`energizedpower-3.0.7+26.3.x-neoforge.jar`) | 无 | AUTO | 外部 `copper_cable` → `BOUNDARY_LEAK`；盒内 `coal_engine` + `copper_cable` + `crusher` 粉碎 `deepslate`→`cobbled_deepslate`（含 40 gt 冻结停滞与解冻产出） |
-| 14 | Modern Dynamics | `moderndynamics` | `moderndynamics` | `26.3.1` (`moderndynamics-26.3.1.jar`) | 无 | AUTO | 外部 `lv_cable` → `BOUNDARY_LEAK`；盒内 `lv_cable` FE 网络传输、`isolate` 阻断外部能力与解冻恢复 |
-| 15 | RFTools Power | `rftoolspower` | `rftoolspower` | `26.3-10.0.2` (`rftoolspower-26.3-10.0.2.jar`) | `mcjtylib`, `rftoolsbase` | AUTO | `dimensionalcell` → `BLACKLISTED_BLOCK`；外部 `cell1` → `BOUNDARY_LEAK`；盒内 `coalgenerator` + `cell1` 发电、40 gt 冻结与解冻恢复 |
+| 14 | Modern Dynamics | `moderndynamics` | `moderndynamics` | `26.3.1` (`moderndynamics-26.3.1.jar`) | 无 | AUTO | 外部 `item_pipe` → `BOUNDARY_LEAK`；盒内 `item_pipe` 物品管道传输、`isolate` 阻断外部能力与解冻恢复 |
+| 15 | RFTools Power | `rftoolspower` | `rftoolspower` | `26.3-10.0.2` (`rftoolspower-26.3-10.0.2.jar`) | `mcjtylib`, `rftoolsbase` | AUTO | `dimensionalcell` → `BLACKLISTED_BLOCK`；外部 `cell1` → `BOUNDARY_LEAK`；盒内 `coalgenerator` + `rftoolsbase:machine_infuser` 发电储能、40 gt 冻结与解冻恢复 |
 | 16 | RFTools Utility | `rftoolsutility` | `rftoolsutility` | `26.3-10.0.0` (`rftoolsutility-26.3-10.0.0.jar`) | `mcjtylib`, `rftoolsbase` | AUTO | `matter_transmitter` / `spawner` → `BLACKLISTED_BLOCK`；外部 `crafter1` → `BOUNDARY_LEAK`；盒内 `timer` + `crafter1` 40 gt 冻结停跳与解冻恢复 |
 | 17 | RFTools Builder | `rftoolsbuilder` | `rftoolsbuilder` | `26.3-10.0.0` (`rftoolsbuilder-26.3-10.0.0.jar`) | `mcjtylib`, `rftoolsbase` | AUTO | `builder` / `mover` / `space_chamber_controller` → `BLACKLISTED_BLOCK` |
 | 18 | XNet | `xnet` | `xnet` | `26.3-10.0.1` (`xnet-26.3-10.0.1.jar`) | `mcjtylib`, `rftoolsbase` | AUTO | 外部 `connector` → `BOUNDARY_LEAK`；盒内 `controller` + `connector` + `netcable` 隔离阻断外部 FE 能力、40 gt 冻结与解冻恢复 |
 | 19 | Integrated Tunnels | `integratedtunnels` | `integratedtunnels` | `1.9.6-832` (`integratedtunnels-26.3-neoforge-1.9.6-832.jar`) | `cyclopscore`, `commoncapabilities`, `integrateddynamics` | AUTO | 外部 `integrateddynamics:coal_generator` / `mechanical_drying_basin` → `BOUNDARY_LEAK`；盒内 `coal_generator` + `energy_battery` 发电、40 gt 冻结与解冻恢复 |
 | 20 | Sophisticated Storage | `sophisticated-storage` | `sophisticatedstorage` | `26.3-1.5.131.2227` (`sophisticated-storage-26.3-1.5.131.2227.jar`) | `sophisticated-core` | AUTO | 外部 `barrel` → `BOUNDARY_LEAK`；盒内 `barrel` 存取、`isolate` 阻断外部访问而允许内部漏斗传输、`SamplingService` 快照计数校验 |
 | 21 | Storage Drawers | `storagedrawers` | `storagedrawers` | `26.3.0.2` (`storagedrawers-neoforge-26.3.0.2.jar`) | 无 | AUTO | 外部 `compacting_drawers_3` → `BOUNDARY_LEAK`；盒内 `compacting_drawers_3` 9 铁锭↔1 铁块压缩视图、`isolate` 隔离、`SamplingService` 快照与冻结解冻 |
-| 22 | Tom's Storage | `toms-storage` | `toms_storage` | `26.3-2.12.3` (`toms-storage-26.3-2.12.3.jar`) | 无 | AUTO | 外部 `inventory_connector` → `BOUNDARY_LEAK`；盒内 `chest` + `inventory_connector` + `basic_inventory_hopper` + `chest` 物品搬运、40 gt 冻结停滞与解冻恢复 |
+| 22 | Tom's Storage | `toms-storage` | `toms_storage` | `26.3-2.12.3` (`toms-storage-26.3-2.12.3.jar`) | 无 | AUTO | 外部 `inventory_connector` → `BOUNDARY_LEAK`；盒内 `chest` + `inventory_connector` + `inventory_cable` + `basic_inventory_hopper`（设置过滤）+ `chest` 物品搬运、40 gt 冻结停滞与解冻恢复 |
 | 23 | Easy Villagers | `easy-villagers` | `easy_villagers` | `1.1.49+26.3` (`easy-villagers-neoforge-1.1.49+26.3.jar`) | 无 | AUTO | 外部 `iron_farm` → `BOUNDARY_LEAK`；盒内 `iron_farm` + `farmer` 隔离能力检查、`freeze` Ticker 替换（`isTickerReplaced`）与解冻恢复 |
 | 24 | Easy Mob Farm | `easy-mob-farm` | `easy_mob_farm` | `26.3-11.1.0` (`easy-mob-farm-neoforge-26.3-11.1.0.jar`) | 无 | AUTO | 外部 `iron_golem_farm` → `BOUNDARY_LEAK`；`isolate` 阻断盒外原版漏斗抽取盒内 `iron_golem_farm`、40 gt 冻结 Ticker 替换与解冻 |
 | 25 | Hopper Gadgetry | `hoppergadgetry` | `hoppergadgetry` | `26.3.1` (`hoppergadgetry-v26.3.1-mc26.3.x+neoforge.jar`) | `puzzleslib` | AUTO | 外部 `grated_hopper` 与 `chute` 指向表面熔炉 → `BOUNDARY_LEAK`；盒内 `chest → chute → grated_hopper → chest` 合规物流、40 gt 冻结与解冻恢复 |
 | 26 | Simple Copper Pipes | `simple-copper-pipes` | `simple_copper_pipes` | `2.2` (`simple-copper-pipes-2.2-mc26.3-neoforge.jar`) | `frozenlib` | AUTO | 外部 `copper_pipe` 与 `copper_fitting` 接触表面熔炉 → `BOUNDARY_LEAK`；`isolate` 阻断外部漏斗抽取盒内 `copper_pipe`、40 gt 冻结 Ticker 替换与解冻 |
 | 27 | Tesseract | `tesseract` | `tesseract` | `1.0.40` (`tesseract-1.0.40-neoforge-mc26.3.jar`) | `supermartijn642s-core-lib`, `supermartijn642s-config-lib` | AUTO | `tesseract:tesseract` → `validateAndCreateBox` 拦截（`BLACKLISTED_BLOCK`） |
 | 28 | Entangled | `entangled` | `entangled` | `1.3.21a` (`entangled-1.3.21a-neoforge-mc26.3.jar`) | `supermartijn642s-core-lib`, `supermartijn642s-config-lib` | AUTO | `entangled:block` → `validateAndCreateBox` 拦截（`BLACKLISTED_BLOCK`） |
-| 29 | Enhanced Quarries | `enhanced-quarries` | `enhanced_quarries` | `1.7.4` (`enhanced-quarries-neoforge-1.7.4.jar`) | `mcpitanlib` | AUTO | `enhanced_quarries:normal_quarry` 与 `enhanced_quarries:normal_pump` → `validateAndCreateBox` 拦截（`BLACKLISTED_BLOCK`） |
+| 28 | Entangled | `entangled` | `entangled` | `1.3.21a` (`entangled-1.3.21a-neoforge-mc26.3.jar`) | `supermartijn642s-core-lib`, `supermartijn642s-config-lib` | AUTO | `entangled:block` → `validateAndCreateBox` 拦截（`BLACKLISTED_BLOCK`） |
+| 29 *(EXCLUDED)* | Enhanced Quarries | `enhanced-quarries` | `enhanced_quarries` | `1.7.4` (`enhanced-quarries-neoforge-1.7.4.jar`) | `mcpitanlib` | **`MOD_SELF_CRASH`** | 按 `PLAN §8.3` 移出自动化矩阵：`FF_COMPAT_NO_FF=1` 基线即在 FML 启动阶段崩溃（方块仍保留于 `seal_blacklist.json`） |
 
 > **人工客户端/性能专属模组**（非无头 Server 矩阵）：`jade`（`26.3.5+neoforge`，封存诊断展示）、`sodium`（`mc26.3-0.9.3-beta.5-neoforge`，客户端幕墙降级验证）、`spark`（`1.10.187-neoforge`，MSPT 压测分析）。
 

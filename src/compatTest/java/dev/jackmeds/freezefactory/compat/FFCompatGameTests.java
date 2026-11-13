@@ -195,13 +195,7 @@ public final class FFCompatGameTests {
                     "entangled",
                     "entangled",
                     400,
-                    CompatStorageLogisticsTests::entangled),
-            new CompatEntry(
-                    "compat_enhanced_quarries",
-                    "enhanced-quarries",
-                    "enhanced_quarries",
-                    400,
-                    CompatStorageLogisticsTests::enhancedQuarries));
+                    CompatStorageLogisticsTests::entangled));
 
     private FFCompatGameTests() {
     }
