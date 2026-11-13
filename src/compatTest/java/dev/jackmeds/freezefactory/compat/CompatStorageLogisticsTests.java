@@ -399,6 +399,7 @@ public final class CompatStorageLogisticsTests {
 
         Block gratedHopper = CompatTestSupport.requireBlock(helper, "hoppergadgetry", "grated_hopper");
         Block chute = CompatTestSupport.requireBlock(helper, "hoppergadgetry", "chute");
+        Block duct = CompatTestSupport.requireBlock(helper, "hoppergadgetry", "duct");
 
         // External grated_hopper pointing EAST into surface furnace -> BOUNDARY_LEAK
         CompatTestSupport.assertExternalLeak(
@@ -422,21 +423,23 @@ public final class CompatStorageLogisticsTests {
                 chute.defaultBlockState(),
                 "hoppergadgetry:chute");
 
-        // P1 compliant in-box chest -> chute -> grated_hopper -> chest
+        // P1 compliant in-box chest -> grated_hopper -> duct -> chest (+ chute inside box)
         BlockPos controllerPos = arena.pos(2, 1, 2);
         BlockPos inputPortPos = arena.pos(7, 5, 2);
         BlockPos outputPortPos = arena.pos(7, 1, 7);
         SealBox box = CompatTestSupport.buildFrame(arena, controllerPos, inputPortPos, outputPortPos);
 
         BlockPos srcChestPos = arena.pos(4, 4, 4);
-        BlockPos chutePos = arena.pos(4, 3, 4);
-        BlockPos gratedPos = arena.pos(4, 2, 4);
+        BlockPos gratedPos = arena.pos(4, 3, 4);
+        BlockPos ductPos = arena.pos(4, 2, 4);
         BlockPos dstChestPos = arena.pos(4, 1, 4);
+        BlockPos chutePos = arena.pos(5, 2, 4);
 
         arena.setBlock(srcChestPos, Blocks.CHEST);
-        arena.setBlock(chutePos, chute);
         arena.setBlock(gratedPos, CompatTestSupport.withFacing(gratedHopper, Direction.DOWN));
+        arena.setBlock(ductPos, CompatTestSupport.withFacing(duct, Direction.DOWN));
         arena.setBlock(dstChestPos, Blocks.CHEST);
+        arena.setBlock(chutePos, chute);
 
         CompatTestSupport.assertValidAndClean(helper, control, level, controllerPos, box, "hoppergadgetry P1 line");
 
@@ -451,11 +454,13 @@ public final class CompatStorageLogisticsTests {
                 .thenExecuteAfter(25, () -> {
                     int moved = SingleChunkArena.countItem(dstChest, Items.COBBLESTONE);
                     helper.assertTrue(moved > 0,
-                            "FF_FAULT: hoppergadgetry chute+grated_hopper failed to move items before freeze");
+                            "FF_FAULT: hoppergadgetry grated_hopper+duct failed to move items before freeze");
                     control.isolate(level, box);
                     control.freeze(level, box);
                     helper.assertTrue(FFServices.query().isTickerReplaced(level, chutePos),
                             "FF_FAULT: hoppergadgetry:chute ticker must be replaced");
+                    helper.assertTrue(FFServices.query().isTickerReplaced(level, ductPos),
+                            "FF_FAULT: hoppergadgetry:duct ticker must be replaced");
                     helper.assertTrue(FFServices.query().isTickerReplaced(level, gratedPos),
                             "FF_FAULT: hoppergadgetry:grated_hopper ticker must be replaced");
                     frozenDstCount.set(SingleChunkArena.countItem(dstChest, Items.COBBLESTONE));

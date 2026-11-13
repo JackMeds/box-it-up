@@ -30,10 +30,10 @@
 | `PLAN §8.1` | `toms-storage`：外部 `inventory_connector` `BOUNDARY_LEAK`、`inventory_connector`+`inventory_cable`+`basic_inventory_hopper`（`setFilter`）跨箱传输冻结/解冻 | `src/compatTest/java/dev/jackmeds/freezefactory/compat/CompatStorageLogisticsTests.java:180-267` |
 | `PLAN §8.1` | `easy-villagers`：外部 `iron_farm` `BOUNDARY_LEAK`、`iron_farm`+`farmer` 隔离检查与 `isTickerReplaced` 冻结/解冻 | `src/compatTest/java/dev/jackmeds/freezefactory/compat/CompatStorageLogisticsTests.java:268-330` |
 | `PLAN §8.1` | `easy-mob-farm`：外部 `iron_golem_farm` `BOUNDARY_LEAK`、隔离阻断外部漏斗抽取与 `isTickerReplaced` 冻结/解冻 | `src/compatTest/java/dev/jackmeds/freezefactory/compat/CompatStorageLogisticsTests.java:331-392` |
-| `PLAN §8.1` | `hoppergadgetry`：`grated_hopper` 与 `chute` 双类外部 `BOUNDARY_LEAK`、盒内传输线与冻结/解冻 | `src/compatTest/java/dev/jackmeds/freezefactory/compat/CompatStorageLogisticsTests.java:393-478` |
-| `PLAN §8.1` | `simple-copper-pipes`：`copper_pipe` 与 `copper_fitting` 外部 `BOUNDARY_LEAK`、盒内隔离与冻结/解封 | `src/compatTest/java/dev/jackmeds/freezefactory/compat/CompatStorageLogisticsTests.java:479-550` |
-| `PLAN §8.1` | `tesseract`：`tesseract:tesseract` 黑名单拦截 | `src/compatTest/java/dev/jackmeds/freezefactory/compat/CompatStorageLogisticsTests.java:551-561` |
-| `PLAN §8.1` | `entangled`：`entangled:block` 黑名单拦截 | `src/compatTest/java/dev/jackmeds/freezefactory/compat/CompatStorageLogisticsTests.java:562-572` |
+| `PLAN §8.1` | `hoppergadgetry`：`grated_hopper` 与 `chute` 双类外部 `BOUNDARY_LEAK`、盒内 `grated_hopper`+`duct` 传输线与 `chute`/`duct`/`grated_hopper` 冻结/解冻 | `src/compatTest/java/dev/jackmeds/freezefactory/compat/CompatStorageLogisticsTests.java:393-482` |
+| `PLAN §8.1` | `simple-copper-pipes`：`copper_pipe` 与 `copper_fitting` 外部 `BOUNDARY_LEAK`、盒内隔离与冻结/解封 | `src/compatTest/java/dev/jackmeds/freezefactory/compat/CompatStorageLogisticsTests.java:484-554` |
+| `PLAN §8.1` | `tesseract`：`tesseract:tesseract` 黑名单拦截 | `src/compatTest/java/dev/jackmeds/freezefactory/compat/CompatStorageLogisticsTests.java:556-565` |
+| `PLAN §8.1` | `entangled`：`entangled:block` 黑名单拦截 | `src/compatTest/java/dev/jackmeds/freezefactory/compat/CompatStorageLogisticsTests.java:567-576` |
 | `PLAN §8.3` | `enhanced-quarries`：`MOD_SELF_CRASH` 移出自动化矩阵登记说明 | `docs/COMPAT_MODS.md:1-44` |
 | `PLAN §8.1` | 28 活跃模组兼容矩阵、14 个前置依赖、源码构建普查与黑名单同步说明 | `docs/COMPAT_MODS.md:1-117` |
 | `PLAN §10` | 人工终审清单更新（28 活跃模组无头覆盖说明与客户端视觉/压测检查） | `docs/HUMAN_CHECKLIST.md:1-166` |
