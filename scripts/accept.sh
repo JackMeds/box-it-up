@@ -50,7 +50,7 @@ finish_fail() { # $1=exit code
 
 # 2) integrity
 if [ "$GATE" != S0 ]; then
-  PBASE="stage0"; git rev-parse -q --verify "stage0-cr1^{commit}" >/dev/null && PBASE="stage0-cr1"
+  PBASE="stage0"; git rev-parse -q --verify "stage0-cr1^{commit}" >/dev/null && PBASE="stage0-cr1"; git rev-parse -q --verify "stage0-cr2^{commit}" >/dev/null && PBASE="stage0-cr2"
   paths=("${PROTECTED_PATHS[@]}")
   if ! git rev-parse -q --verify "$PBASE^{commit}" >/dev/null; then echo "tag $PBASE missing" > "$OUT/integrity.txt"
   else

@@ -12,8 +12,8 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class FFConfig {
     /** Every configurable key with its PLAN §2.5.7 default and test value. */
     public enum Key {
-        PREWARM_TICKS("prewarmTicks", 600, 40),
-        WINDOW_TICKS("windowTicks", 1200, 400),
+        PREWARM_TICKS("prewarmTicks", 240, 40),
+        WINDOW_TICKS("windowTicks", 400, 400),
         MIN_COUNT("minCount", 8, 2),
         TOLERANCE("tolerance", 0.10, 0.25),
         MAX_STALL_RATIO("maxStallRatio", 0.02, 0.05),
@@ -60,9 +60,9 @@ public final class FFConfig {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
         b.comment("FreezeFactory sampling and black box parameters (PLAN 2.5.7)").push("sampling");
         PREWARM_TICKS = b.comment("Ticks of PREWARM before sampling windows start")
-                .defineInRange(Key.PREWARM_TICKS.configName(), 600, 1, 1_000_000);
+                .defineInRange(Key.PREWARM_TICKS.configName(), 240, 1, 1_000_000);
         WINDOW_TICKS = b.comment("Length of one sampling window in ticks")
-                .defineInRange(Key.WINDOW_TICKS.configName(), 1200, 1, 1_000_000);
+                .defineInRange(Key.WINDOW_TICKS.configName(), 400, 1, 1_000_000);
         MIN_COUNT = b.comment("Minimum count of every non-zero resource per window")
                 .defineInRange(Key.MIN_COUNT.configName(), 8, 1, 1_000_000);
         TOLERANCE = b.comment("Relative tolerance between two consecutive windows")
