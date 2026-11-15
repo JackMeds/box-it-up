@@ -2,7 +2,7 @@
   "parent": "minecraft:block/cube",
   "textures": {
     "particle": "minecraft:block/iron_block",
-    "north": "minecraft:block/dispenser_front",
+    "north": "freezefactory:block/output_port_front",
     "south": "minecraft:block/hopper_outside",
     "east": "minecraft:block/iron_block",
     "west": "minecraft:block/iron_block",

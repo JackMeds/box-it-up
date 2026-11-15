@@ -46,6 +46,7 @@ public final class SamplingSessionImpl implements SamplingSession {
 
     private Map<ItemResource, Long> s0 = Map.of();
     private @Nullable ConservationResult prevValidWindow;
+    private int prevValidWindowTicks;
     private @Nullable SamplingStepResult terminalResult;
 
     public SamplingSessionImpl(SamplingService samplingService) {
@@ -111,12 +112,14 @@ public final class SamplingSessionImpl implements SamplingSession {
             windowStallTicks++;
         }
 
-        if (windowElapsed >= windowTicks) {
+        int targetTicks = prevValidWindowTicks > 0 ? prevValidWindowTicks : windowTicks;
+        if (windowElapsed >= targetTicks) {
             totalWindows++;
-            double stallRatio = (double) windowStallTicks / (double) windowTicks;
+            double stallRatio = (double) windowStallTicks / (double) windowElapsed;
             if (stallRatio > maxStallRatio + EPS) {
                 stalledWindows++;
                 prevValidWindow = null;
+                prevValidWindowTicks = 0;
                 inPort.resetLedger();
                 outPort.resetLedger();
                 s0 = samplingService.takeSnapshot(level, box);
@@ -127,20 +130,24 @@ public final class SamplingSessionImpl implements SamplingSession {
                 Map<ItemResource, Long> outLedger = outPort.getLedgerCounts();
                 Map<ItemResource, Long> s1 = samplingService.takeSnapshot(level, box);
                 ConservationResult current = samplingService.computeConservation(
-                        inLedger, outLedger, s0, s1, windowTicks);
+                        inLedger, outLedger, s0, s1, windowElapsed);
                 if (!current.isOk()) {
                     RejectReason reason = current.rejectReason().orElse(RejectReason.NO_NET_OUTPUT);
                     terminalResult = new SamplingStepResult.Rejected(RejectDiagnostic.of(reason));
                     return terminalResult;
                 }
+                if (isSlowNonZero(current, minCount) && samplingElapsed < maxSamplingTicks) {
+                    return new SamplingStepResult.Sampling(computeProgressPermille(prewarmTicks, windowTicks, maxSamplingTicks));
+                }
                 if (prevValidWindow != null && windowsConverged(prevValidWindow, current, minCount, tolerance)) {
                     Map<ItemResource, Long> mergedIn = ResourceCounts.add(prevValidWindow.inputs(), current.inputs());
                     Map<ItemResource, Long> mergedOut = ResourceCounts.add(prevValidWindow.outputs(), current.outputs());
-                    Recipe recipe = new Recipe(mergedIn, mergedOut, 2L * windowTicks);
+                    Recipe recipe = new Recipe(mergedIn, mergedOut, (long) prevValidWindowTicks + windowElapsed);
                     terminalResult = new SamplingStepResult.Converged(recipe);
                     return terminalResult;
                 }
                 prevValidWindow = current;
+                prevValidWindowTicks = windowElapsed;
                 inPort.resetLedger();
                 outPort.resetLedger();
                 s0 = s1;
@@ -223,5 +230,25 @@ public final class SamplingSessionImpl implements SamplingSession {
         ResourceHandler<ItemResource> cap = Capabilities.Item.BLOCK.getCapability(
                 level, targetPos, level.getBlockState(targetPos), be, inner.getOpposite());
         return cap != null;
+    }
+
+    private static boolean isSlowNonZero(ConservationResult current, int minCount) {
+        for (long count : current.net().values()) {
+            long abs = Math.abs(count);
+            if (abs > 0 && abs < minCount) {
+                return true;
+            }
+        }
+        for (long count : current.inputs().values()) {
+            if (count > 0 && count < minCount) {
+                return true;
+            }
+        }
+        for (long count : current.outputs().values()) {
+            if (count > 0 && count < minCount) {
+                return true;
+            }
+        }
+        return false;
     }
 }

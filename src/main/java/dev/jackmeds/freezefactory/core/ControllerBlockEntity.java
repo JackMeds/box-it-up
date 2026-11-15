@@ -17,17 +17,21 @@ import dev.jackmeds.freezefactory.api.SealDataAccess;
 import dev.jackmeds.freezefactory.api.SealState;
 import dev.jackmeds.freezefactory.api.ValidationResult;
 import dev.jackmeds.freezefactory.registry.FFRegistry;
+import java.util.Map;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -116,10 +120,19 @@ public class ControllerBlockEntity extends BlockEntity {
         SealControl control = controlOpt.get();
         Optional<SealBox> existing = SealDataAccess.boxByController(level, worldPosition);
         if (existing.isPresent() && existing.get().state().isIsolated()) {
-            boolean wasSealed = existing.get().state().isFrozen();
-            releaseBox(level, control);
-            setLastResult(SealState.INACTIVE, Optional.empty());
-            tell(player, Component.translatable(wasSealed ? FFLang.CHAT_UNSEALED : FFLang.CHAT_CANCELLED));
+            SealBox box = existing.get();
+            if (player == null || player.isShiftKeyDown()) {
+                boolean wasSealed = box.state().isFrozen();
+                releaseBox(level, control);
+                setLastResult(SealState.INACTIVE, Optional.empty());
+                tell(player, Component.translatable(wasSealed ? FFLang.CHAT_UNSEALED : FFLang.CHAT_CANCELLED));
+                if (wasSealed) {
+                    level.playSound(null, worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.0f, 1.0f);
+                    level.playSound(null, worldPosition, SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 1.0f, 1.0f);
+                }
+                return;
+            }
+            sendInspectActionBar(player, box);
             return;
         }
 
@@ -159,6 +172,10 @@ public class ControllerBlockEntity extends BlockEntity {
         setChanged();
         tell(player, Component.translatable(FFLang.CHAT_AUDIT_PASSED));
         tell(player, Component.translatable(FFLang.CHAT_PREWARM_STARTED));
+        if (player != null) {
+            player.sendOverlayMessage(Component.translatable(FFLang.CHAT_SAMPLING_STARTED));
+        }
+        level.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0f, 1.0f);
     }
 
     private void reject(@Nullable Player player, RejectDiagnostic diagnostic) {
@@ -167,7 +184,12 @@ public class ControllerBlockEntity extends BlockEntity {
         executor = null;
         setLastResult(SealState.REJECTED, Optional.of(diagnostic));
         setChanged();
-        tell(player, rejectionMessage(diagnostic));
+        Component msg = rejectionMessage(diagnostic);
+        tell(player, msg);
+        if (player != null) {
+            player.sendOverlayMessage(msg);
+        }
+        level.playSound(null, worldPosition, SoundEvents.DISPENSER_FAIL, SoundSource.BLOCKS, 1.0f, 0.8f);
     }
 
     /** Cancel / unseal: unfreeze first (#46), then deisolate, then drop the entry and all runtime state. */
@@ -206,6 +228,53 @@ public class ControllerBlockEntity extends BlockEntity {
         }
         return Component.translatable(FFLang.CHAT_REJECTED,
                 Component.translatable(diagnostic.reason().translationKey()), positions);
+    }
+
+    private void sendInspectActionBar(Player player, SealBox box) {
+        Component msg;
+        if (box.state() == SealState.SEALED) {
+            Optional<Recipe> recipeOpt = box.activeRecipe();
+            if (recipeOpt.isEmpty()) {
+                Component none = Component.translatable(FFLang.JADE_THROUGHPUT_NONE);
+                msg = Component.translatable(FFLang.JADE_THROUGHPUT, none, none);
+            } else {
+                Recipe recipe = recipeOpt.get();
+                Component inComp = formatSide(recipe.inputs(), recipe::inputsPerMinute);
+                Component outComp = formatSide(recipe.outputs(), recipe::outputsPerMinute);
+                msg = Component.translatable(FFLang.JADE_THROUGHPUT, inComp, outComp);
+            }
+        } else {
+            int percent = Math.clamp(box.samplingProgressPermille() / 10, 0, 100);
+            msg = switch (box.state()) {
+                case PREWARM -> Component.translatable(FFLang.JADE_STATUS_PREWARM, percent);
+                case SAMPLING -> Component.translatable(FFLang.JADE_STATUS_SAMPLING, percent);
+                default -> Component.translatable(FFLang.JADE_STATUS_SEALED);
+            };
+        }
+        player.sendOverlayMessage(msg);
+    }
+
+    private static Component formatSide(Map<ItemResource, Long> items, java.util.function.ToDoubleFunction<ItemResource> rateFn) {
+        if (items.isEmpty()) {
+            return Component.translatable(FFLang.JADE_THROUGHPUT_NONE);
+        }
+        MutableComponent result = Component.empty();
+        boolean first = true;
+        for (ItemResource resource : items.keySet()) {
+            if (!first) {
+                result.append(Component.translatable(FFLang.JADE_THROUGHPUT_SEPARATOR));
+            }
+            first = false;
+            String formattedRate = formatRate(rateFn.applyAsDouble(resource));
+            Component itemName = resource.toStack().getHoverName();
+            result.append(Component.translatable(FFLang.JADE_THROUGHPUT_ENTRY, formattedRate, itemName));
+        }
+        return result;
+    }
+
+    private static String formatRate(double rate) {
+        java.text.DecimalFormat df = new java.text.DecimalFormat("0.#", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.ROOT));
+        return df.format(rate);
     }
 
     // ------------------------------------------------------------------ ticker (§2.8.3)
@@ -287,6 +356,7 @@ public class ControllerBlockEntity extends BlockEntity {
                 executor = null;
                 setLastResult(SealState.REJECTED, Optional.of(rejected.diagnostic()));
                 setChanged();
+                level.playSound(null, worldPosition, SoundEvents.DISPENSER_FAIL, SoundSource.BLOCKS, 1.0f, 0.8f);
             }
             case SamplingStepResult.Converged converged -> seal(level, box, converged.recipe(), control);
         }
@@ -311,6 +381,7 @@ public class ControllerBlockEntity extends BlockEntity {
         SealBox withRecipe = box.withRecipe(recipe).withSamplingProgress(1000);
         SealDataAccess.upsert(level, withRecipe);
         control.get().freeze(level, withRecipe);
+        level.playSound(null, worldPosition, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.0f, 1.2f);
         executor = factory.get().create(recipe);
         session = null;
         pollCounter = 0;

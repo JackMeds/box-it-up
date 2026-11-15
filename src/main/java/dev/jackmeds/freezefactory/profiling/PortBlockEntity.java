@@ -4,6 +4,7 @@ import dev.jackmeds.freezefactory.api.FFServices;
 import dev.jackmeds.freezefactory.api.PortLedgerAccess;
 import dev.jackmeds.freezefactory.api.ResourceCounts;
 import dev.jackmeds.freezefactory.api.SealBox;
+import dev.jackmeds.freezefactory.api.SealState;
 import dev.jackmeds.freezefactory.registry.FFRegistry;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -120,8 +121,12 @@ public class PortBlockEntity extends BlockEntity implements PortLedgerAccess {
         port.fullLastTick = port.computeFull();
         if (port.isInputPort() && !port.emptyLastTick) {
             Optional<SealBox> box = FFServices.query().boxAt(level, pos);
-            if (box.isPresent() && box.get().inputPortPos().equals(pos) && box.get().state().isProfiling()) {
-                port.pushInto(level, PUSH_PER_TICK);
+            boolean isSealed = box.isPresent() && box.get().state() == SealState.SEALED;
+            if (!isSealed) {
+                boolean recordLedger = box.isPresent()
+                        && box.get().inputPortPos().equals(pos)
+                        && box.get().state().isProfiling();
+                port.pushInto(level, PUSH_PER_TICK, recordLedger);
             }
         }
     }
@@ -131,6 +136,10 @@ public class PortBlockEntity extends BlockEntity implements PortLedgerAccess {
      * {@code In[r]} for every moved item. Returns the number of items moved.
      */
     public int pushInto(Level level, int budget) {
+        return pushInto(level, budget, true);
+    }
+
+    public int pushInto(Level level, int budget, boolean recordLedger) {
         Direction facing = getInnerFacing();
         ResourceHandler<ItemResource> target = level.getCapability(Capabilities.Item.BLOCK,
                 worldPosition.relative(facing), facing.getOpposite());
@@ -154,7 +163,9 @@ public class PortBlockEntity extends BlockEntity implements PortLedgerAccess {
                 if (extracted != inserted) {
                     return 0;
                 }
-                ledger.add(resource, extracted, tx);
+                if (recordLedger) {
+                    ledger.add(resource, extracted, tx);
+                }
                 moved += extracted;
             }
             if (moved > 0) {

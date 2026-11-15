@@ -1,9 +1,13 @@
 package dev.jackmeds.freezefactory.server;
 
 import dev.jackmeds.freezefactory.FreezeFactory;
+import dev.jackmeds.freezefactory.api.FFLang;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.piston.PistonStructureResolver;
@@ -29,6 +33,10 @@ public final class ProtectionEvents {
     public static void onBreak(BreakBlockEvent event) {
         if (event.getLevel() instanceof Level level && IsolationGuard.isIsolatedMember(level, event.getPos())) {
             event.setCanceled(true);
+            if (event.getPlayer() != null) {
+                event.getPlayer().sendOverlayMessage(Component.translatable(FFLang.CHAT_PROTECTED));
+                level.playSound(null, event.getPos(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.BLOCKS, 1.0f, 1.0f);
+            }
         }
     }
 
@@ -44,6 +52,10 @@ public final class ProtectionEvents {
         if (IsolationGuard.isIsolatedMember(event.getLevel(), event.getPos())) {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.FAIL);
+            if (event.getEntity() != null) {
+                event.getEntity().sendOverlayMessage(Component.translatable(FFLang.CHAT_PROTECTED));
+                event.getLevel().playSound(null, event.getPos(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.BLOCKS, 1.0f, 1.0f);
+            }
         }
     }
 

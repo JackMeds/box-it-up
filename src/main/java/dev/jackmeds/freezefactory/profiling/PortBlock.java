@@ -1,8 +1,15 @@
 package dev.jackmeds.freezefactory.profiling;
 
+import dev.jackmeds.freezefactory.api.FFLang;
 import dev.jackmeds.freezefactory.registry.FFRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -17,6 +24,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -56,6 +64,25 @@ public class PortBlock extends Block implements EntityBlock {
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
         return state.rotate(mirror.getRotation(state.getValue(FACING)));
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+            BlockHitResult hitResult) {
+        if (player.isShiftKeyDown() && player.getItemInHand(player.getUsedItemHand()).isEmpty()) {
+            if (!level.isClientSide()) {
+                Direction current = state.getValue(FACING);
+                Direction[] dirs = Direction.values();
+                Direction next = dirs[(current.ordinal() + 1) % dirs.length];
+                level.setBlock(pos, state.setValue(FACING, next), Block.UPDATE_ALL);
+                player.sendOverlayMessage(Component.translatable(FFLang.PORT_FACING, next.getName()));
+                if (level instanceof ServerLevel serverLevel) {
+                    serverLevel.playSound(null, pos, SoundEvents.ITEM_FRAME_ROTATE_ITEM, SoundSource.BLOCKS, 1.0f, 1.2f);
+                }
+            }
+            return InteractionResult.SUCCESS;
+        }
+        return InteractionResult.PASS;
     }
 
     @Override

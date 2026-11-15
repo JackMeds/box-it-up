@@ -1,0 +1,7 @@
+{
+  "values": [
+    "freezefactory:controller",
+    "freezefactory:input_port",
+    "freezefactory:output_port"
+  ]
+}

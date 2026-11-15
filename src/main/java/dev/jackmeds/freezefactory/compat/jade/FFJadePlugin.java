@@ -134,11 +134,11 @@ public final class FFJadePlugin implements IWailaPlugin {
                     Optional<RejectDiagnostic> diag = box.rejectDiagnostic();
                     if (diag.isPresent()) {
                         RejectDiagnostic d = diag.get();
-                        String reasonName = d.reason().getSerializedName();
+                        Component reasonComp = Component.translatable(d.reason().translationKey());
                         Component posComp = d.firstPosition()
                                 .map(p -> (Component) Component.translatable(FFLang.POSITION, p.getX(), p.getY(), p.getZ()))
                                 .orElseGet(Component::empty);
-                        yield Component.translatable(FFLang.JADE_STATUS_REJECTED, reasonName, posComp);
+                        yield Component.translatable(FFLang.JADE_STATUS_REJECTED, reasonComp, posComp);
                     }
                     yield Component.translatable(FFLang.JADE_STATUS_REJECTED, "UNKNOWN", Component.empty());
                 }
