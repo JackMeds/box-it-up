@@ -4,6 +4,7 @@
   "package": "dev.jackmeds.freezefactory.mixin.common",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "AbstractFurnaceAccessor",
     "BlockCapabilityMixin",
     "ComparatorBlockMixin",
     "FireBlockMixin",

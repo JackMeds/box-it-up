@@ -6,6 +6,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 GATE="${1:?usage: scope-check.sh <GATE> [BASE_REF]}"
 if [ -n "${2:-}" ]; then BASE="$2"
+elif git rev-parse -q --verify "stage0-cr3^{commit}" >/dev/null 2>&1; then BASE="stage0-cr3"
 elif git rev-parse -q --verify "stage0-cr2^{commit}" >/dev/null 2>&1; then BASE="stage0-cr2"
 elif git rev-parse -q --verify "stage0-cr1^{commit}" >/dev/null 2>&1; then BASE="stage0-cr1"
 else BASE="stage0"; fi
@@ -18,8 +19,8 @@ case "$GATE" in
   C) ALLOW=("$P/client/**" "$P/mixin/client/**" "src/main/resources/freezefactory.client.mixins.json" "${COMMON[@]}");;
   D) ALLOW=("$P/compat/jade/**" "${COMMON[@]}");;
   COMPAT-TESTS) ALLOW=("src/compatTest/**" "build.gradle" "docs/HUMAN_CHECKLIST.md" "docs/COMPAT_MODS.md" "${COMMON[@]}");;
-  S2) ALLOW=("$P/**" "src/main/resources/META-INF/**" "src/main/resources/freezefactory.*.mixins.json" "src/main/resources/assets/**" "src/main/resources/data/**" "src/compatTest/**" "build.gradle" "README.md" "docs/HUMAN_CHECKLIST.md" "${COMMON[@]}");;
-  COMPAT) ALLOW=("$P/**" "src/main/resources/**" "docs/COMPAT_RESULTS.md" "${COMMON[@]}");;
+  S2) ALLOW=("$P/**" "src/main/resources/META-INF/**" "src/main/resources/freezefactory.*.mixins.json" "src/main/resources/assets/**" "src/main/resources/data/**" "src/compatTest/**" "build.gradle" "README.md" "docs/HUMAN_CHECKLIST.md" "docs/screenshots/**" "${COMMON[@]}");;
+  COMPAT) ALLOW=("$P/**" "src/main/resources/**" "docs/COMPAT_RESULTS.md" "docs/screenshots/**" "${COMMON[@]}");;
   FIX-*)
     ALLOW=("${COMMON[@]}")
     if [ -f "progress/$GATE-allow.txt" ]; then

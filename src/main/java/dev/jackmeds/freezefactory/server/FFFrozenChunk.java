@@ -3,6 +3,7 @@ package dev.jackmeds.freezefactory.server;
 import dev.jackmeds.freezefactory.api.SealBox;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.TickingBlockEntity;
@@ -25,4 +26,6 @@ public interface FFFrozenChunk {
     Map<BlockPos, ? extends TickingBlockEntity> ff$tickersInLevel();
 
     void ff$rebuildTicker(BlockEntity blockEntity);
+
+    Set<BlockPos> ff$getSilentFrozen();
 }

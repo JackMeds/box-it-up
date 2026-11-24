@@ -46,6 +46,7 @@ public final class FFGameTests {
                 case "server" -> "server".equals(group);
                 case "profiling" -> "profiling".equals(group);
                 case "e2e" -> "e2e".equals(group);
+                case "cr3" -> "cr3".equals(group);
                 case "compat" -> false;
                 case "", "all" -> true;
                 default -> name.contains(filter);
@@ -73,7 +74,16 @@ public final class FFGameTests {
             new TestEntry("e2e_full_flow", "e2e", 3400, E2EGameTests::fullFlow),
             new TestEntry("e2e_bypass_rejected", "e2e", 400, E2EGameTests::bypassRejected),
             new TestEntry("e2e_controller_removed", "e2e", 400, E2EGameTests::controllerRemoved),
-            new TestEntry("e2e_dangling_reconcile", "e2e", 400, E2EGameTests::danglingReconcile)
+            new TestEntry("e2e_dangling_reconcile", "e2e", 400, E2EGameTests::danglingReconcile),
+
+            // CR-3: silent auto-takeover, wrench & bugfixes (7 tests)
+            new TestEntry("cr3_silent_l1_idle_sleep_and_wake", "cr3", 200, SilentAndPolishGameTests::l1IdleSleepAndWake),
+            new TestEntry("cr3_silent_l2_single_furnace_virtualize", "cr3", 400, SilentAndPolishGameTests::l2SingleFurnaceVirtualize),
+            new TestEntry("cr3_silent_l2_cluster_virtualize", "cr3", 700, SilentAndPolishGameTests::l2ClusterVirtualize),
+            new TestEntry("cr3_silent_wake_on_interact_and_exempt", "cr3", 300, SilentAndPolishGameTests::silentWakeOnInteractAndExempt),
+            new TestEntry("cr3_port_rotation_locked_while_sealed", "cr3", 100, SilentAndPolishGameTests::portRotationLockedWhileSealed),
+            new TestEntry("cr3_slow_sampling_no_window_inflation", "cr3", 200, SilentAndPolishGameTests::slowSamplingNoWindowInflation),
+            new TestEntry("cr3_manual_overrides_silent", "cr3", 200, SilentAndPolishGameTests::manualOverridesSilent)
     );
 
     private FFGameTests() {

@@ -9,11 +9,15 @@ import java.util.function.ToDoubleFunction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import dev.jackmeds.freezefactory.api.ClientSealView;
+import dev.jackmeds.freezefactory.api.ClientSilentView;
 import dev.jackmeds.freezefactory.api.FFLang;
 import dev.jackmeds.freezefactory.api.FFServices;
 import dev.jackmeds.freezefactory.api.Recipe;
 import dev.jackmeds.freezefactory.api.RejectDiagnostic;
 import dev.jackmeds.freezefactory.api.SealBox;
+import dev.jackmeds.freezefactory.api.SilentMode;
+import dev.jackmeds.freezefactory.api.SilentNodeInfo;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -44,6 +48,7 @@ public final class FFJadePlugin implements IWailaPlugin {
 
     public static final Identifier SEAL_INFO_UID = Identifier.fromNamespaceAndPath(FFLang.MODID, "seal_info");
     private static final String NBT_KEY_BOX = "ff_seal_box";
+    private static final String NBT_KEY_SILENT = "ff_silent_node";
 
     @Override
     public void register(IWailaCommonRegistration registration) {
@@ -75,6 +80,12 @@ public final class FFJadePlugin implements IWailaPlugin {
             if (boxOpt.isPresent()) {
                 Tag encoded = accessor.encodeAsNbt(SealBox.STREAM_CODEC, boxOpt.get());
                 data.put(NBT_KEY_BOX, encoded);
+                return;
+            }
+            Optional<SilentNodeInfo> silentOpt = FFServices.silent().inspect(level, pos);
+            if (silentOpt.isPresent()) {
+                Tag encoded = accessor.encodeAsNbt(SilentNodeInfo.STREAM_CODEC, silentOpt.get());
+                data.put(NBT_KEY_SILENT, encoded);
             }
         }
     }
@@ -90,13 +101,55 @@ public final class FFJadePlugin implements IWailaPlugin {
         @Override
         public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
             Optional<SealBox> boxOpt = resolveBox(accessor);
-            if (boxOpt.isEmpty()) {
+            if (boxOpt.isPresent()) {
+                SealBox box = boxOpt.get();
+                tooltip.add(buildStatusLine(box));
+                tooltip.add(buildThroughputLine(box));
+                tooltip.add(buildSleepingLine(box));
                 return;
             }
-            SealBox box = boxOpt.get();
-            tooltip.add(buildStatusLine(box));
-            tooltip.add(buildThroughputLine(box));
-            tooltip.add(buildSleepingLine(box));
+            Optional<SilentNodeInfo> silentOpt = resolveSilent(accessor);
+            if (silentOpt.isEmpty()) {
+                return;
+            }
+            SilentNodeInfo node = silentOpt.get();
+            switch (node.mode()) {
+                case L1_IDLE_SLEEP -> tooltip.add(Component.translatable(FFLang.JADE_SILENT_L1).withStyle(ChatFormatting.AQUA));
+                case L2_ACTIVE_VIRTUAL -> {
+                    tooltip.add(Component.translatable(FFLang.JADE_SILENT_L2, node.clusterSize()).withStyle(ChatFormatting.GREEN));
+                    if (node.recipe().isPresent()) {
+                        Recipe recipe = node.recipe().get();
+                        Component inComp = formatSide(recipe.inputs(), recipe::inputsPerMinute);
+                        Component outComp = formatSide(recipe.outputs(), recipe::outputsPerMinute);
+                        tooltip.add(Component.translatable(FFLang.JADE_THROUGHPUT, inComp, outComp));
+                    }
+                }
+                case EXEMPT -> tooltip.add(Component.translatable(FFLang.JADE_SILENT_EXEMPT).withStyle(ChatFormatting.GOLD));
+                case NONE -> { }
+            }
+        }
+
+        private static Optional<SilentNodeInfo> resolveSilent(BlockAccessor accessor) {
+            CompoundTag serverData = accessor.getServerData();
+            if (serverData != null && serverData.contains(NBT_KEY_SILENT)) {
+                Tag raw = serverData.get(NBT_KEY_SILENT);
+                if (raw != null) {
+                    Optional<SilentNodeInfo> decoded = accessor.decodeFromNbt(SilentNodeInfo.STREAM_CODEC, raw);
+                    if (decoded.isPresent()) {
+                        return decoded;
+                    }
+                }
+            }
+            Level level = accessor.getLevel();
+            BlockPos pos = accessor.getPosition();
+            if (level != null && pos != null) {
+                Optional<SilentNodeInfo> inspected = FFServices.silent().inspect(level, pos);
+                if (inspected.isPresent()) {
+                    return inspected;
+                }
+                return ClientSilentView.nodeAt(level.dimension(), pos);
+            }
+            return Optional.empty();
         }
 
         private static Optional<SealBox> resolveBox(BlockAccessor accessor) {

@@ -193,11 +193,15 @@ public final class BoxValidation {
                 continue;
             }
 
-            // Port outer direction bounds: never swallow external chests
+            // Port outer direction bounds & side-attached external logistics: never swallow external chests/feeders
             if (inFacing != null && exceedsOuterDirection(current, inputPortPos, inFacing.getOpposite())) {
                 continue;
             }
             if (outFacing != null && exceedsOuterDirection(current, outputPortPos, outFacing.getOpposite())) {
+                continue;
+            }
+            if ((!baseBox.contains(current) && isExternalPortSideFeeder(current, inputPortPos, inInner))
+                    || (!baseBox.contains(current) && isExternalPortSideFeeder(current, outputPortPos, outInner))) {
                 continue;
             }
 
@@ -227,6 +231,16 @@ public final class BoxValidation {
         return new SealBox(new BlockPos(minX, minY, minZ), new BlockPos(maxX, maxY, maxZ),
                 controllerPos, inputPortPos, outputPortPos, SealState.INACTIVE, Optional.empty(),
                 Optional.empty(), 0, 0, List.of());
+    }
+
+    private static boolean isExternalPortSideFeeder(BlockPos candidate, BlockPos portPos, BlockPos portInner) {
+        if (portInner != null && candidate.equals(portInner)) {
+            return false;
+        }
+        int dist = Math.abs(candidate.getX() - portPos.getX())
+                + Math.abs(candidate.getY() - portPos.getY())
+                + Math.abs(candidate.getZ() - portPos.getZ());
+        return dist == 1;
     }
 
     private static boolean isValidMachineBlock(Level level, BlockPos pos, ChunkPos chunkPos) {

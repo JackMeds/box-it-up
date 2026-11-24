@@ -1,10 +1,13 @@
 package dev.jackmeds.freezefactory.registry;
 
 import dev.jackmeds.freezefactory.api.ChunkSealData;
+import dev.jackmeds.freezefactory.api.ChunkSilentData;
 import dev.jackmeds.freezefactory.api.ClientSealView;
+import dev.jackmeds.freezefactory.api.ClientSilentView;
 import dev.jackmeds.freezefactory.api.FFLang;
 import dev.jackmeds.freezefactory.core.ControllerBlock;
 import dev.jackmeds.freezefactory.core.ControllerBlockEntity;
+import dev.jackmeds.freezefactory.core.SealWrenchItem;
 import dev.jackmeds.freezefactory.profiling.PortBlock;
 import dev.jackmeds.freezefactory.profiling.PortBlockEntity;
 import java.util.function.Supplier;
@@ -56,6 +59,8 @@ public final class FFRegistry {
     public static final DeferredItem<BlockItem> CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem(CONTROLLER);
     public static final DeferredItem<BlockItem> INPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(INPUT_PORT);
     public static final DeferredItem<BlockItem> OUTPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(OUTPUT_PORT);
+    public static final DeferredItem<SealWrenchItem> SEAL_WRENCH = ITEMS.registerItem("seal_wrench",
+            SealWrenchItem::new, p -> p.stacksTo(1));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ControllerBlockEntity>> CONTROLLER_BE =
             BLOCK_ENTITY_TYPES.register("controller",
@@ -76,6 +81,17 @@ public final class FFRegistry {
             .build();
     public static final Supplier<AttachmentType<ChunkSealData>> SEAL_CHUNK_DATA_HOLDER =
             ATTACHMENT_TYPES.register("seal_chunk_data", () -> SEAL_CHUNK_DATA);
+
+    /**
+     * Chunk silent auto-takeover data (CR-3): persists exempt positions and syncs active silent nodes to clients.
+     */
+    public static final AttachmentType<ChunkSilentData> SILENT_CHUNK_DATA = AttachmentType
+            .builder(() -> ChunkSilentData.EMPTY)
+            .serialize(ChunkSilentData.MAP_CODEC)
+            .sync(new SilentDataSyncHandler())
+            .build();
+    public static final Supplier<AttachmentType<ChunkSilentData>> SILENT_CHUNK_DATA_HOLDER =
+            ATTACHMENT_TYPES.register("silent_chunk_data", () -> SILENT_CHUNK_DATA);
 
     private FFRegistry() {
     }
@@ -98,6 +114,7 @@ public final class FFRegistry {
             event.accept(CONTROLLER_ITEM.get());
             event.accept(INPUT_PORT_ITEM.get());
             event.accept(OUTPUT_PORT_ITEM.get());
+            event.accept(SEAL_WRENCH.get());
         }
     }
 
@@ -114,6 +131,22 @@ public final class FFRegistry {
             if (holder instanceof LevelChunk chunk && chunk.getLevel().isClientSide()) {
                 ClientSealView.setCurrentDimension(chunk.getLevel().dimension());
                 ClientSealView.updateClientChunk(chunk.getLevel().dimension(), chunk.getPos(), data);
+            }
+            return data;
+        }
+    }
+
+    private static final class SilentDataSyncHandler implements AttachmentSyncHandler<ChunkSilentData> {
+        @Override
+        public void write(RegistryFriendlyByteBuf buf, ChunkSilentData attachment, boolean initialSync) {
+            ChunkSilentData.STREAM_CODEC.encode(buf, attachment);
+        }
+
+        @Override
+        public ChunkSilentData read(IAttachmentHolder holder, RegistryFriendlyByteBuf buf, @Nullable ChunkSilentData previousValue) {
+            ChunkSilentData data = ChunkSilentData.STREAM_CODEC.decode(buf);
+            if (holder instanceof LevelChunk chunk && chunk.getLevel().isClientSide()) {
+                ClientSilentView.updateClientChunk(chunk.getLevel().dimension(), chunk.getPos(), data);
             }
             return data;
         }

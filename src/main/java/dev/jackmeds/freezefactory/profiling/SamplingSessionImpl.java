@@ -47,6 +47,7 @@ public final class SamplingSessionImpl implements SamplingSession {
     private Map<ItemResource, Long> s0 = Map.of();
     private @Nullable ConservationResult prevValidWindow;
     private int prevValidWindowTicks;
+    private int nextCheckElapsed;
     private @Nullable SamplingStepResult terminalResult;
 
     public SamplingSessionImpl(SamplingService samplingService) {
@@ -113,13 +114,15 @@ public final class SamplingSessionImpl implements SamplingSession {
         }
 
         int targetTicks = prevValidWindowTicks > 0 ? prevValidWindowTicks : windowTicks;
-        if (windowElapsed >= targetTicks) {
-            totalWindows++;
+        int checkAt = nextCheckElapsed > 0 ? nextCheckElapsed : targetTicks;
+        if (windowElapsed >= checkAt) {
             double stallRatio = (double) windowStallTicks / (double) windowElapsed;
             if (stallRatio > maxStallRatio + EPS) {
+                totalWindows++;
                 stalledWindows++;
                 prevValidWindow = null;
                 prevValidWindowTicks = 0;
+                nextCheckElapsed = 0;
                 inPort.resetLedger();
                 outPort.resetLedger();
                 s0 = samplingService.takeSnapshot(level, box);
@@ -132,13 +135,18 @@ public final class SamplingSessionImpl implements SamplingSession {
                 ConservationResult current = samplingService.computeConservation(
                         inLedger, outLedger, s0, s1, windowElapsed);
                 if (!current.isOk()) {
+                    totalWindows++;
                     RejectReason reason = current.rejectReason().orElse(RejectReason.NO_NET_OUTPUT);
                     terminalResult = new SamplingStepResult.Rejected(RejectDiagnostic.of(reason));
                     return terminalResult;
                 }
                 if (isSlowNonZero(current, minCount) && samplingElapsed < maxSamplingTicks) {
+                    int step = Math.max(40, windowTicks / 4);
+                    nextCheckElapsed = windowElapsed + step;
                     return new SamplingStepResult.Sampling(computeProgressPermille(prewarmTicks, windowTicks, maxSamplingTicks));
                 }
+                totalWindows++;
+                nextCheckElapsed = 0;
                 if (prevValidWindow != null && windowsConverged(prevValidWindow, current, minCount, tolerance)) {
                     Map<ItemResource, Long> mergedIn = ResourceCounts.add(prevValidWindow.inputs(), current.inputs());
                     Map<ItemResource, Long> mergedOut = ResourceCounts.add(prevValidWindow.outputs(), current.outputs());

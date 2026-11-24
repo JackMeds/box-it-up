@@ -3,6 +3,7 @@ package dev.jackmeds.freezefactory.api;
 import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 
 /**
@@ -52,8 +53,52 @@ public final class FFServices {
     /** Default Jade source: the box containing the position, straight from the attachment. */
     public static final ThroughputView DEFAULT_THROUGHPUT = SealDataAccess::boxAt;
 
+    /** Default no-op silent query before the silent engine registers. */
+    public static final SilentQuery DEFAULT_SILENT = new SilentQuery() {
+        @Override
+        public Optional<SilentNodeInfo> inspect(Level level, BlockPos pos) {
+            return level.isClientSide() ? ClientSilentView.nodeAt(level.dimension(), pos) : Optional.empty();
+        }
+
+        @Override
+        public boolean isExempt(Level level, BlockPos pos) {
+            return level.isClientSide() && ClientSilentView.isExempt(level.dimension(), pos);
+        }
+
+        @Override
+        public boolean toggleExempt(ServerLevel level, BlockPos pos) {
+            return false;
+        }
+
+        @Override
+        public boolean isSilentFrozen(Level level, BlockPos pos) {
+            return false;
+        }
+
+        @Override
+        public void wakeAt(ServerLevel level, BlockPos pos, boolean withCooldown) {
+            // intentional-noop: default no-op before silent engine registration
+        }
+
+        @Override
+        public void wakeBox(ServerLevel level, SealBox box) {
+            // intentional-noop: default no-op before silent engine registration
+        }
+
+        @Override
+        public int wakeAll(ServerLevel level) {
+            return 0;
+        }
+
+        @Override
+        public SilentStats stats(ServerLevel level) {
+            return SilentStats.EMPTY;
+        }
+    };
+
     private static volatile SealQuery query = DEFAULT_QUERY;
     private static volatile ThroughputView throughput = DEFAULT_THROUGHPUT;
+    private static volatile SilentQuery silent = DEFAULT_SILENT;
     private static volatile SealControl control;
     private static volatile SamplingService sampling;
     private static volatile BlackBoxExecutor.Factory executorFactory;
@@ -67,6 +112,10 @@ public final class FFServices {
 
     public static ThroughputView throughput() {
         return throughput;
+    }
+
+    public static SilentQuery silent() {
+        return silent;
     }
 
     public static Optional<SealControl> control() {
@@ -89,6 +138,10 @@ public final class FFServices {
         throughput = Objects.requireNonNull(impl, "throughput");
     }
 
+    public static void registerSilentQuery(SilentQuery impl) {
+        silent = Objects.requireNonNull(impl, "silent");
+    }
+
     public static void registerControl(SealControl impl) {
         control = Objects.requireNonNull(impl, "control");
     }
@@ -105,6 +158,7 @@ public final class FFServices {
     public static void resetToDefaults() {
         query = DEFAULT_QUERY;
         throughput = DEFAULT_THROUGHPUT;
+        silent = DEFAULT_SILENT;
         control = null;
         sampling = null;
         executorFactory = null;

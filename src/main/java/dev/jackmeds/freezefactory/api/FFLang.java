@@ -7,10 +7,11 @@ package dev.jackmeds.freezefactory.api;
 public final class FFLang {
     public static final String MODID = "freezefactory";
 
-    // blocks
+    // blocks & items
     public static final String BLOCK_CONTROLLER = "block.freezefactory.controller";
     public static final String BLOCK_INPUT_PORT = "block.freezefactory.input_port";
     public static final String BLOCK_OUTPUT_PORT = "block.freezefactory.output_port";
+    public static final String ITEM_SEAL_WRENCH = "item.freezefactory.seal_wrench";
 
     /** + {@link SealState#getSerializedName()}, see {@link SealState#translationKey()}. */
     public static final String STATE_PREFIX = "freezefactory.state.";
@@ -68,9 +69,38 @@ public final class FFLang {
     public static final String CMD_UNSEALALL_SUCCESS = "freezefactory.command.unsealall.success";
     public static final String CMD_UNSEALALL_NONE = "freezefactory.command.unsealall.none";
 
-    // port tooltip / misc
+    // port tooltip / misc / CR-3 silent & wrench
     /** args: inner facing name. */
     public static final String PORT_FACING = "freezefactory.port.facing";
+    public static final String CHAT_PORT_LOCKED = "freezefactory.chat.port_locked";
+
+    public static final String WRENCH_EXEMPT_ON = "freezefactory.wrench.exempt_on";
+    public static final String WRENCH_EXEMPT_OFF = "freezefactory.wrench.exempt_off";
+    public static final String WRENCH_DIAG_SEALED = "freezefactory.wrench.diag_sealed";
+    public static final String WRENCH_DIAG_SILENT_L1 = "freezefactory.wrench.diag_silent_l1";
+    /** args: clusterSize. */
+    public static final String WRENCH_DIAG_SILENT_L2 = "freezefactory.wrench.diag_silent_l2";
+    public static final String WRENCH_DIAG_NATIVE = "freezefactory.wrench.diag_native";
+
+    public static final String JADE_SILENT_L1 = "freezefactory.jade.silent.l1";
+    /** args: clusterSize. */
+    public static final String JADE_SILENT_L2 = "freezefactory.jade.silent.l2";
+    public static final String JADE_SILENT_EXEMPT = "freezefactory.jade.silent.exempt";
+
+    /** args: l1, l2Clusters, l2Blocks, exempt. */
+    public static final String CMD_SILENT_STATUS = "freezefactory.command.silent.status";
+    /** args: wokenCount. */
+    public static final String CMD_SILENT_WAKEALL = "freezefactory.command.silent.wakeall";
+
+    public static final String TOOLTIP_CONTROLLER_1 = "tooltip.freezefactory.controller.1";
+    public static final String TOOLTIP_CONTROLLER_2 = "tooltip.freezefactory.controller.2";
+    public static final String TOOLTIP_INPUT_PORT_1 = "tooltip.freezefactory.input_port.1";
+    public static final String TOOLTIP_INPUT_PORT_2 = "tooltip.freezefactory.input_port.2";
+    public static final String TOOLTIP_OUTPUT_PORT_1 = "tooltip.freezefactory.output_port.1";
+    public static final String TOOLTIP_OUTPUT_PORT_2 = "tooltip.freezefactory.output_port.2";
+    public static final String TOOLTIP_WRENCH_1 = "tooltip.freezefactory.seal_wrench.1";
+    public static final String TOOLTIP_WRENCH_2 = "tooltip.freezefactory.seal_wrench.2";
+    public static final String TOOLTIP_WRENCH_3 = "tooltip.freezefactory.seal_wrench.3";
 
     private FFLang() {
     }

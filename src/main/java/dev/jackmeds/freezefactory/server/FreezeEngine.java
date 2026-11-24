@@ -55,8 +55,12 @@ public final class FreezeEngine {
         return boxes;
     }
 
-    /** {@code pos} is a protected member of a physically frozen box of {@code chunk}. */
+    /** {@code pos} is a protected member of a physically frozen box of {@code chunk}, or silently frozen (CR-3). */
     public static boolean isFrozenAt(LevelChunk chunk, BlockPos pos) {
+        FFFrozenChunk duck = (FFFrozenChunk) chunk;
+        if (duck.ff$getSilentFrozen().contains(pos)) {
+            return true;
+        }
         List<SealBox> boxes = frozenBoxes(chunk);
         if (boxes.isEmpty()) {
             return false;
@@ -67,6 +71,43 @@ public final class FreezeEngine {
             }
         }
         return false;
+    }
+
+    /** Freezes a single block entity ticker on {@code chunk} for silent optimization (CR-3). */
+    public static boolean freezeSingleTicker(LevelChunk chunk, BlockPos pos) {
+        FFFrozenChunk duck = (FFFrozenChunk) chunk;
+        TickingBlockEntity wrapper = duck.ff$tickersInLevel().get(pos);
+        if (!(wrapper instanceof FFTickerWrapper rebindable)) {
+            return false;
+        }
+        duck.ff$getSilentFrozen().add(pos.immutable());
+        TickingBlockEntity current = rebindable.ff$getTicker();
+        if (!(current instanceof FrozenTicker)) {
+            rebindable.ff$rebind(new FrozenTicker(current));
+        }
+        return true;
+    }
+
+    /** Restores a single silently frozen ticker on {@code chunk} if not also covered by a manual box (CR-3). */
+    public static void thawSingleTicker(LevelChunk chunk, BlockPos pos) {
+        FFFrozenChunk duck = (FFFrozenChunk) chunk;
+        duck.ff$getSilentFrozen().remove(pos);
+        if (isFrozenAt(chunk, pos)) {
+            return;
+        }
+        BlockEntity be = chunk.getBlockEntities().get(pos);
+        if (be != null) {
+            TickingBlockEntity wrapper = duck.ff$tickersInLevel().get(pos);
+            if (wrapper instanceof FFTickerWrapper rebindable && rebindable.ff$getTicker() instanceof FrozenTicker) {
+                duck.ff$rebuildTicker(be);
+            }
+        }
+    }
+
+    /** True if {@code pos} currently has a live ticker wrapper in {@code chunk}. */
+    public static boolean hasLiveTicker(LevelChunk chunk, BlockPos pos) {
+        TickingBlockEntity wrapper = ((FFFrozenChunk) chunk).ff$tickersInLevel().get(pos);
+        return wrapper != null && !wrapper.isRemoved();
     }
 
     /** Same as {@link #isFrozenAt(LevelChunk, BlockPos)} for a level position (never loads chunks). */

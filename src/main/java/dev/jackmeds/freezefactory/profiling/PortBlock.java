@@ -1,7 +1,10 @@
 package dev.jackmeds.freezefactory.profiling;
 
 import dev.jackmeds.freezefactory.api.FFLang;
+import dev.jackmeds.freezefactory.api.FFServices;
+import dev.jackmeds.freezefactory.api.SealBox;
 import dev.jackmeds.freezefactory.registry.FFRegistry;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -70,19 +73,36 @@ public class PortBlock extends Block implements EntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
             BlockHitResult hitResult) {
         if (player.isShiftKeyDown() && player.getItemInHand(player.getUsedItemHand()).isEmpty()) {
+            return tryRotatePort(state, level, pos, player);
+        }
+        return InteractionResult.PASS;
+    }
+
+    /** Rotates a port's inner facing unless its owning box is currently isolated or sealed (CR-3). */
+    public static InteractionResult tryRotatePort(BlockState state, Level level, BlockPos pos, Player player) {
+        Optional<SealBox> box = FFServices.query().boxAt(level, pos);
+        if (box.isPresent() && box.get().state().isIsolated()) {
             if (!level.isClientSide()) {
-                Direction current = state.getValue(FACING);
-                Direction[] dirs = Direction.values();
-                Direction next = dirs[(current.ordinal() + 1) % dirs.length];
-                level.setBlock(pos, state.setValue(FACING, next), Block.UPDATE_ALL);
-                player.sendOverlayMessage(Component.translatable(FFLang.PORT_FACING, next.getName()));
+                player.sendOverlayMessage(Component.translatable(FFLang.CHAT_PORT_LOCKED));
                 if (level instanceof ServerLevel serverLevel) {
-                    serverLevel.playSound(null, pos, SoundEvents.ITEM_FRAME_ROTATE_ITEM, SoundSource.BLOCKS, 1.0f, 1.2f);
+                    serverLevel.playSound(null, pos, SoundEvents.DISPENSER_FAIL, SoundSource.BLOCKS, 1.0f, 0.8f);
                 }
+                return InteractionResult.FAIL;
             }
             return InteractionResult.SUCCESS;
         }
-        return InteractionResult.PASS;
+        if (!level.isClientSide()) {
+            Direction current = state.getValue(FACING);
+            Direction[] dirs = Direction.values();
+            Direction next = dirs[(current.ordinal() + 1) % dirs.length];
+            level.setBlock(pos, state.setValue(FACING, next), Block.UPDATE_ALL);
+            level.invalidateCapabilities(pos);
+            player.sendOverlayMessage(Component.translatable(FFLang.PORT_FACING, next.getName()));
+            if (level instanceof ServerLevel serverLevel) {
+                serverLevel.playSound(null, pos, SoundEvents.ITEM_FRAME_ROTATE_ITEM, SoundSource.BLOCKS, 1.0f, 1.2f);
+            }
+        }
+        return InteractionResult.SUCCESS;
     }
 
     @Override

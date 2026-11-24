@@ -4,8 +4,10 @@ import dev.jackmeds.freezefactory.api.SealBox;
 import dev.jackmeds.freezefactory.server.FFFrozenChunk;
 import dev.jackmeds.freezefactory.server.FreezeEngine;
 import dev.jackmeds.freezefactory.server.FrozenTicker;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
@@ -34,6 +36,9 @@ public abstract class LevelChunkMixin implements FFFrozenChunk {
     @Unique
     private @Nullable List<SealBox> ff$frozenBoxes;
 
+    @Unique
+    private @Nullable Set<BlockPos> ff$silentFrozen;
+
     @Inject(method = "createTicker", at = @At("RETURN"), cancellable = true)
     private void ff$freezeAtCreation(BlockEntity blockEntity, BlockEntityTicker<?> ticker,
             CallbackInfoReturnable<TickingBlockEntity> cir) {
@@ -60,5 +65,13 @@ public abstract class LevelChunkMixin implements FFFrozenChunk {
     @Override
     public void ff$rebuildTicker(BlockEntity blockEntity) {
         ((LevelChunkInvoker) this).ff$invokeUpdateBlockEntityTicker(blockEntity);
+    }
+
+    @Override
+    public Set<BlockPos> ff$getSilentFrozen() {
+        if (this.ff$silentFrozen == null) {
+            this.ff$silentFrozen = new HashSet<>();
+        }
+        return this.ff$silentFrozen;
     }
 }

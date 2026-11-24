@@ -2,7 +2,13 @@ package dev.jackmeds.freezefactory.client;
 
 import dev.jackmeds.freezefactory.FreezeFactory;
 import dev.jackmeds.freezefactory.api.ClientSealView;
+import dev.jackmeds.freezefactory.api.ClientSilentView;
+import dev.jackmeds.freezefactory.api.FFLang;
 import dev.jackmeds.freezefactory.registry.FFRegistry;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -11,9 +17,15 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 
-/** Client wiring for Track C: curtain BER (§2.6.3), section dirty listener (§2.6.1), outline suppression (§2.6.2), holographic preview & rejection markers. */
+/**
+ * Client wiring for Track C + CR-3: curtain BER, section dirty listener, outline suppression, holographic preview,
+ * rejection markers, silent thermal overlay, and item tooltips.
+ */
 @EventBusSubscriber(modid = FreezeFactory.MODID, value = Dist.CLIENT)
 public final class FFClientEvents {
     private FFClientEvents() {
@@ -29,6 +41,7 @@ public final class FFClientEvents {
         event.enqueueWork(() -> {
             ClientSealView.addListener(SealDirtyTracker.INSTANCE);
             ClientPreviewRenderer.init();
+            CurtainRenderer.initListeners();
         });
     }
 
@@ -40,7 +53,7 @@ public final class FFClientEvents {
         }
     }
 
-    /** In-hand holographic preview, 3s inspect pulse, and 12s see-through rejection red box. */
+    /** In-hand holographic preview, 3s inspect pulse, 12s see-through rejection red box, and wrench overlay. */
     @SubscribeEvent
     public static void onSubmitCustomGeometry(SubmitCustomGeometryEvent event) {
         ClientPreviewRenderer.onSubmitCustomGeometry(event);
@@ -54,6 +67,39 @@ public final class FFClientEvents {
             if (state.is(FFRegistry.CONTROLLER.get())) {
                 ClientPreviewRenderer.triggerControllerPulse(event.getPos());
             }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onItemTooltip(ItemTooltipEvent event) {
+        ItemStack stack = event.getItemStack();
+        if (stack.is(FFRegistry.CONTROLLER_ITEM.get())) {
+            event.getToolTip().add(Component.translatable(FFLang.TOOLTIP_CONTROLLER_1).withStyle(ChatFormatting.GRAY));
+            event.getToolTip().add(Component.translatable(FFLang.TOOLTIP_CONTROLLER_2).withStyle(ChatFormatting.AQUA));
+        } else if (stack.is(FFRegistry.INPUT_PORT_ITEM.get())) {
+            event.getToolTip().add(Component.translatable(FFLang.TOOLTIP_INPUT_PORT_1).withStyle(ChatFormatting.GRAY));
+            event.getToolTip().add(Component.translatable(FFLang.TOOLTIP_INPUT_PORT_2).withStyle(ChatFormatting.AQUA));
+        } else if (stack.is(FFRegistry.OUTPUT_PORT_ITEM.get())) {
+            event.getToolTip().add(Component.translatable(FFLang.TOOLTIP_OUTPUT_PORT_1).withStyle(ChatFormatting.GRAY));
+            event.getToolTip().add(Component.translatable(FFLang.TOOLTIP_OUTPUT_PORT_2).withStyle(ChatFormatting.GOLD));
+        } else if (stack.is(FFRegistry.SEAL_WRENCH.get())) {
+            event.getToolTip().add(Component.translatable(FFLang.TOOLTIP_WRENCH_1).withStyle(ChatFormatting.GRAY));
+            event.getToolTip().add(Component.translatable(FFLang.TOOLTIP_WRENCH_2).withStyle(ChatFormatting.AQUA));
+            event.getToolTip().add(Component.translatable(FFLang.TOOLTIP_WRENCH_3).withStyle(ChatFormatting.GREEN));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClientChunkUnload(ChunkEvent.Unload event) {
+        if (event.getLevel() instanceof ClientLevel level) {
+            ClientSilentView.removeClientChunk(level.dimension(), event.getChunk().getPos());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClientLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ClientLevel level) {
+            ClientSilentView.clearDimension(level.dimension());
         }
     }
 }

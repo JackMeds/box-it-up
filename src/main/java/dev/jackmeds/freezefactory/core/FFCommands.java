@@ -10,6 +10,7 @@ import dev.jackmeds.freezefactory.api.SealBox;
 import dev.jackmeds.freezefactory.api.SealControl;
 import dev.jackmeds.freezefactory.api.SealDataAccess;
 import dev.jackmeds.freezefactory.api.SealState;
+import dev.jackmeds.freezefactory.api.SilentQuery;
 import dev.jackmeds.freezefactory.profiling.PortBlock;
 import dev.jackmeds.freezefactory.registry.FFRegistry;
 import java.util.ArrayList;
@@ -57,7 +58,10 @@ public final class FFCommands {
                         .then(Commands.argument("n", IntegerArgumentType.integer(1, 64))
                                 .executes(FFCommands::bench)))
                 .then(Commands.literal("unsealall")
-                        .executes(FFCommands::unsealAll)));
+                        .executes(FFCommands::unsealAll))
+                .then(Commands.literal("silent")
+                        .then(Commands.literal("status").executes(FFCommands::silentStatus))
+                        .then(Commands.literal("wakeall").executes(FFCommands::silentWakeAll))));
     }
 
     // ------------------------------------------------------------------ bench
@@ -242,6 +246,7 @@ public final class FFCommands {
         int unsealed = 0;
         for (ServerLevel level : source.getServer().getAllLevels()) {
             unsealed += unsealLevel(level, control.get());
+            FFServices.silent().wakeAll(level);
         }
         final int total = unsealed;
         if (total == 0) {
@@ -272,5 +277,33 @@ public final class FFCommands {
                             .withRejectDiagnostic(Optional.empty())));
         }
         return controllers.size();
+    }
+
+    // ------------------------------------------------------------------ silent (CR-3)
+
+    private static int silentStatus(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        int l1 = 0, l2Clusters = 0, l2Blocks = 0, exempt = 0;
+        for (ServerLevel level : source.getServer().getAllLevels()) {
+            SilentQuery.SilentStats st = FFServices.silent().stats(level);
+            l1 += st.l1Count();
+            l2Clusters += st.l2ClusterCount();
+            l2Blocks += st.l2BlockCount();
+            exempt += st.exemptCount();
+        }
+        final int fl1 = l1, fl2c = l2Clusters, fl2b = l2Blocks, fex = exempt;
+        source.sendSuccess(() -> Component.translatable(FFLang.CMD_SILENT_STATUS, fl1, fl2c, fl2b, fex), false);
+        return fl1 + fl2b;
+    }
+
+    private static int silentWakeAll(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        int woken = 0;
+        for (ServerLevel level : source.getServer().getAllLevels()) {
+            woken += FFServices.silent().wakeAll(level);
+        }
+        final int total = woken;
+        source.sendSuccess(() -> Component.translatable(FFLang.CMD_SILENT_WAKEALL, total), true);
+        return total;
     }
 }

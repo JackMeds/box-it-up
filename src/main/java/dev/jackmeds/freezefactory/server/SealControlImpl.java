@@ -1,5 +1,6 @@
 package dev.jackmeds.freezefactory.server;
 
+import dev.jackmeds.freezefactory.api.FFServices;
 import dev.jackmeds.freezefactory.api.RejectDiagnostic;
 import dev.jackmeds.freezefactory.api.SavedScheduledTick;
 import dev.jackmeds.freezefactory.api.SealBox;
@@ -48,6 +49,7 @@ public final class SealControlImpl implements SealControl {
 
     @Override
     public void isolate(ServerLevel level, SealBox box) {
+        FFServices.silent().wakeBox(level, box);
         SealState state = box.state().isIsolated() ? box.state() : SealState.PREWARM;
         SealDataAccess.upsert(level, box.withState(state));
         invalidateBoundary(level, box);
@@ -93,6 +95,7 @@ public final class SealControlImpl implements SealControl {
             return;
         }
         ServerLevel serverLevel = (ServerLevel) level;
+        FFServices.silent().wakeBox(serverLevel, base);
         int sleeping = FreezeEngine.freezeTickers(chunk, base);
         List<SavedScheduledTick> saved = new ArrayList<>(base.savedTicks());
         saved.addAll(FreezeEngine.extractScheduledTicks(serverLevel, chunk, base));

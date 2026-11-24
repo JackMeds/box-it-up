@@ -56,6 +56,8 @@ configurations {
 def ffTestFilter = System.getProperty('ff.test.filter', System.getenv('FF_TEST_FILTER') ?: 'all')
 def ffSmoke = System.getenv('FF_SMOKE') ?: System.getProperty('freezefactory.smoke', 'false')
 def ffExpectJade = System.getenv('FF_EXPECT_JADE') ?: '0'
+def ffShowcase = System.getenv('FF_SHOWCASE') ?: System.getProperty('freezefactory.showcase', 'false')
+def ffShowcaseDir = System.getenv('FF_SHOWCASE_DIR') ?: System.getProperty('ff.showcase.dir', project.file('docs/screenshots').absolutePath)
 def ffCompatMod = System.getProperty('ff.compat.mod', System.getenv('FF_COMPAT_MOD') ?: '')
 def ffCompatModsDir = System.getProperty('ff.compat.modsDir', System.getenv('FF_COMPAT_MODS_DIR') ?: '')
 def ffCompatNoFF = System.getProperty('ff.compat.noFF', System.getenv('FF_COMPAT_NO_FF') ?: '0')
@@ -69,8 +71,12 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
             systemProperty 'freezefactory.smoke', (ffSmoke == '1' ? 'true' : ffSmoke)
             systemProperty 'ff.expect.jade', ffExpectJade
+            systemProperty 'freezefactory.showcase', (ffShowcase == '1' ? 'true' : ffShowcase)
+            systemProperty 'ff.showcase.dir', ffShowcaseDir
             environment 'FF_SMOKE', ffSmoke
             environment 'FF_EXPECT_JADE', ffExpectJade
+            environment 'FF_SHOWCASE', ffShowcase
+            environment 'FF_SHOWCASE_DIR', ffShowcaseDir
         }
 
         server {

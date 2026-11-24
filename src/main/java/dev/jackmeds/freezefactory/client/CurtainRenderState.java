@@ -40,5 +40,6 @@ public class CurtainRenderState extends BlockEntityRenderState {
     public int outZ;
 
     public boolean hasBox;
+    public boolean renderCurtain;
     public float transitionProgress = 1.0f;
 }
