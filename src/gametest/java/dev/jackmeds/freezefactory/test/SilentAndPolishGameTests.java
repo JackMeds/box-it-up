@@ -305,24 +305,28 @@ public final class SilentAndPolishGameTests {
         furnace.setItem(1, new ItemStack(Items.COAL, 16));
 
         SamplingStepResult terminal = null;
-        for (int t = 0; t < 80; t++) {
-            arena.insertCapability(inPos, Direction.WEST, Items.IRON_ORE, 64);
-            // Simulate non-zero net output once furnace/snapshot delta occurs via chest deposit
-            if (t == 20 && level.getBlockEntity(arena.pos(3, 2, 3)) == null) {
-                arena.setBlock(arena.pos(3, 2, 3), Blocks.CHEST);
-                ((ChestBlockEntity) level.getBlockEntity(arena.pos(3, 2, 3))).setItem(0, new ItemStack(Items.IRON_INGOT, 2));
+        try {
+            for (int t = 0; t < 80; t++) {
+                arena.insertCapability(inPos, Direction.WEST, Items.IRON_ORE, 64);
+                // Simulate non-zero net output once furnace/snapshot delta occurs via chest deposit
+                if (t == 20 && level.getBlockEntity(arena.pos(3, 2, 3)) == null) {
+                    arena.setBlock(arena.pos(3, 2, 3), Blocks.CHEST);
+                    ((ChestBlockEntity) level.getBlockEntity(arena.pos(3, 2, 3))).setItem(0, new ItemStack(Items.IRON_INGOT, 2));
+                }
+                SamplingStepResult step = session.tick(level, box);
+                if (step.isTerminal()) {
+                    terminal = step;
+                    break;
+                }
             }
-            SamplingStepResult step = session.tick(level, box);
-            if (step.isTerminal()) {
-                terminal = step;
-                break;
-            }
+            // Verify it terminates cleanly at maxSamplingTicks (NOT_STEADY) without crashing or throwing
+            helper.assertTrue(terminal instanceof SamplingStepResult.Rejected,
+                    "Slow incomplete sampling exceeding maxSamplingTicks must reject cleanly, got " + terminal);
+            SealDataAccess.remove(level, ctrlPos);
+            helper.succeed();
+        } finally {
+            FFConfig.useTestDefaults();
         }
-        // Mainly verify it terminates cleanly at maxSamplingTicks (NOT_STEADY) without crashing or throwing
-        helper.assertTrue(terminal instanceof SamplingStepResult.Rejected,
-                "Slow incomplete sampling exceeding maxSamplingTicks must reject cleanly, got " + terminal);
-        SealDataAccess.remove(level, ctrlPos);
-        helper.succeed();
     }
 
     /** 7) Manual SealBox isolation/freeze overrides and cleanly wakes any silent optimization inside the box. */
