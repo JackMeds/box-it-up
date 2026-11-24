@@ -383,7 +383,7 @@
 | `net.minecraft.client.Options` | `mc-neoforge/net/minecraft/client/Options.java` | `public class Options` | Showcase 客户端配置 |
 | `net.minecraft.world.entity.player.Inventory` | `mc-neoforge/net/minecraft/world/entity/player/Inventory.java` | `public class Inventory implements Container, Nameable; public void setSelectedSlot(int selected)` | Showcase 快捷栏选中切换 |
 | `net.minecraft.client.gui.screens.Screen` | `mc-neoforge/net/minecraft/client/gui/screens/Screen.java` | `public abstract class Screen extends AbstractContainerEventHandler implements Renderable` | Showcase 界面类型与关闭 |
-| `com.mojang.blaze3d.platform.Window` | `mc-neoforge/com/mojang/blaze3d/platform/Window.java` | `public final class Window implements AutoCloseable; public int getGuiScaledWidth()` | Showcase GUI 缩放宽度 |
+| `com.mojang.blaze3d.platform.Window` | `mc-neoforge/com/mojang/blaze3d/platform/Window.java` | `public final class Window implements AutoCloseable; public long handle(); public int getScreenWidth(); public int getScreenHeight(); public int getGuiScaledWidth(); public int getGuiScaledHeight()` | Showcase GUI 缩放与窗口坐标换算 |
 | `net.minecraft.client.gui.Font` | `mc-neoforge/net/minecraft/client/gui/Font.java` | `public class Font implements IFontExtension` | Showcase Tooltip 渲染字体 |
 | `net.minecraft.client.player.LocalPlayer` | `mc-neoforge/net/minecraft/client/player/LocalPlayer.java` | `public class LocalPlayer extends AbstractClientPlayer` | Showcase 本地玩家实例 |
 | `net.minecraft.client.multiplayer.ClientPacketListener` | `mc-neoforge/net/minecraft/client/multiplayer/ClientPacketListener.java` | `public void sendCommand(String command)` | Showcase 发送客户端指令 |
@@ -402,3 +402,5 @@
 | `net.minecraft.world.level.GameType` | `mc-neoforge/net/minecraft/world/level/GameType.java` | `public enum GameType implements StringRepresentable; CREATIVE` | Showcase 创造模式枚举 |
 | `net.minecraft.world.level.LevelSettings` | `mc-neoforge/net/minecraft/world/level/LevelSettings.java` | `public record DifficultySettings(Difficulty difficulty, boolean hardcore, boolean locked); public static final LevelSettings.DifficultySettings DEFAULT` | Showcase 创建世界难度设置 |
 | `net.minecraft.world.level.block.Blocks` | `mc-neoforge/net/minecraft/world/level/block/Blocks.java` | `public static final Block OAK_LOG = register(` | Showcase 原木常量 |
+| `net.minecraft.world.entity.Entity` | `mc-neoforge/net/minecraft/world/entity/Entity.java` | `public void setNoGravity(boolean noGravity)` | Showcase 固定摄像机防重力下坠 |
+| `net.minecraft.server.level.ServerPlayer` | `mc-neoforge/net/minecraft/server/level/ServerPlayer.java` | `public void onUpdateAbilities()` | Showcase 同步创造飞行能力 |

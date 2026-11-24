@@ -1,90 +1,95 @@
 # FreezeFactory
 
-FreezeFactory is a **performance mod** for Minecraft 26.3 (NeoForge). You draw a box around a factory that has reached
-steady state. The mod measures what goes in and what comes out, then stops every machine inside the box and runs the
-whole line as one black box that turns the measured inputs into the measured outputs. In the long run the throughput
-matches vanilla, but the block entities inside the box no longer tick.
+FreezeFactory is a **performance mod** for Minecraft 26.3 (NeoForge). It provides **two complementary optimization modes**:
 
-- It only optimises performance. It adds no new resources, recipes, or gameplay.
-- It costs nothing to keep a box sealed: no FE and no other upkeep.
-- It adds exactly three blocks and their block items. There are no other items.
+1. **Zero-Config Silent Auto-Takeover (`silent.enabled = true` by default)**: install and play without placing any mod blocks. The engine automatically sleeps idle/full machines (**L1**) and virtualizes steady running furnaces or small connected production clusters (**L2**) in the background, keeping machines visually unobstructed and waking them losslessly on the same tick you touch or modify them.
+2. **Manual Seal Box**: enclose a larger steady-state factory (up to 16×16×16 in a single chunk) using a Controller and two Proxy Ports. After audit, prewarm, and dual-window conservation sampling, all interior block entity tickers sleep under an armored curtain while the black box executes exact cumulative-target item throughput.
 
-## The three blocks
+- Purely performance-focused: no new ores, fuels, or resource multiplication; zero FE or upkeep cost.
+- Unsealing or waking (by interacting, wrench, breaking controller, piston, `/freezefactory wakeall`, `/freezefactory unsealall`, or world reload) preserves exact state and loses nothing.
 
-| Block | Role |
-|---|---|
-| `freezefactory:controller` | Starts, cancels and unseals the box. It drives the state machine. |
-| `freezefactory:input_port` | Proxy input. Feed it from outside, the same way you fed the factory before. |
-| `freezefactory:output_port` | Proxy output. Pull the products from its outer faces. |
+---
 
-### Building a box
+## Mode 1: Silent Auto-Takeover (Zero-Config)
 
-1. Place one `input_port`, one `output_port` and the `controller` so that the **smallest box containing all three**
-   covers the factory. The box is that axis-aligned bounding box.
-   - All three blocks must lie on the box's **surface**, meaning at least one coordinate equals the box's minimum or
-     maximum on that axis.
-   - The box must be at most 16 blocks on every axis and must not cross a chunk border on the x or z axis.
-   - It must not overlap another box. The controller looks for **unbound** ports in its own chunk column, within
-     ±15 blocks vertically. There must be exactly one of each kind.
-2. A port's **facing points into the box**. When you place a port, it faces the way you are looking. Inside the box,
-   connect your line so that the `input_port` pushes into the first machine and the last machine inserts into the
-   `output_port`.
-3. Remove every way the box could leak. No hopper, dropper, crafter, pipe or comparator outside the box may touch a
-   machine inside it. All traffic must go through the two ports.
+Once enabled (default in gameplay), FreezeFactory periodically scans loaded chunks in the background (`scanIntervalTicks = 40`):
 
-### Activating
+- **L1 — Idle / Full Ticker Sleep (`L1_IDLE_SLEEP`)**: idle/full hoppers, furnaces, smokers, blast furnaces, and container block entities that show zero state/inventory/neighbor/drop delta for `idleThresholdTicks` (100 ticks) have their `BlockEntityTicker` swapped to cold-path `FrozenTicker` while keeping block appearance untouched. Any neighbor change, entity drop above a hopper, or probe change wakes them immediately.
+- **L2-A — Single Furnace Stepped Virtualization (`L2_ACTIVE_VIRTUAL`)**: steadily smelting vanilla furnaces, blast furnaces, and smokers (`activeObserveTicks = 60`) have their native ticker replaced by exact `O(completions)` stepped virtualization (`SilentVirtualKernels`), tracking fuel/burn/cook progress and updating lit block state cleanly. Opening or interacting with the furnace catches up exact ticks before restoring the native ticker in the same tick.
+- **L2-B — Small Connected Cluster Virtualization (`L2_ACTIVE_VIRTUAL`)**: small connected production chains (2 to `maxClusterSize = 16` block entities in a single chunk, excluding controllers/ports) that draw from and output into adjacent external containers are sampled over two conservation windows (`silentWindowTicks = 200`, `silentMinCount = 2`), then frozen and driven atomically with cumulative targets. External container disturbance, starvation, fullness, or player touch wakes the cluster cleanly.
+- **Manual Priority & Per-Block Exemption**: any machine covered by a manual Seal Box (`PREWARM`/`SAMPLING`/`SEALED`) immediately wakes from silent mode and yields to the box. Sneak-right-clicking any block with the **Seal Diagnostic Wrench** toggles persistent chunk exemption (`EXEMPT`).
 
-- **Right-click the controller with an empty hand**, or give it a **redstone rising edge**.
-- What follows:
-  - **AUDIT**: the box is checked once. If it fails, it goes to **REJECTED**. The chat and Jade show the reason
-    and the offending coordinates.
-  - **PREWARM**: the box is isolated from the outside world, and the line keeps running through the proxy ports.
-  - **SAMPLING**: two consecutive steady measurement windows are compared.
-  - **SEALED**: every block entity inside the box sleeps, and the black box moves items between the two ports every
-    `pollTicks`.
-- Activating again while the box is PREWARM, SAMPLING or SEALED cancels or unseals it, and the box returns to
-  INACTIVE.
-- Unsealing loses nothing. This applies when you activate again, when the controller is removed in any way (broken,
-  blown up, `/setblock`, moved by a piston), and when you run `/freezefactory unsealall`. Machines resume exactly where
-  they stopped.
-- A sealed box survives a save and reload.
+---
 
-With [Jade](https://modrinth.com/mod/jade) installed, looking at any block of a box shows three lines: the state,
-the throughput per minute, and how many block entities are sleeping.
+## Mode 2: Manual Seal Box
 
-## Operator commands (permission level 2)
+### Blocks, Items & Crafting Recipes
+
+Every block and item has a survival recipe (and is listed in the Redstone Blocks creative tab):
+
+| ID | Recipe Ingredients | Role |
+|---|---|---|
+| `freezefactory:controller` | 5× Iron Ingot, 1× Comparator, 2× Redstone, 1× Block of Copper | Audits, samples, seals, and renders the 6-face armored curtain / laser scanner. |
+| `freezefactory:input_port` | 2× Iron Ingot, 1× Hopper, 1× Copper Ingot, 1× Redstone | Proxy input placed on box boundary; `facing` points into the factory. |
+| `freezefactory:output_port` | 2× Iron Ingot, 1× Hopper, 1× Copper Ingot, 1× Redstone | Proxy output placed on box boundary; `facing` points into the factory. |
+| `freezefactory:seal_wrench` | 2× Iron Ingot, 2× Copper Ingot, 1× Redstone | Diagnostic & tuning wrench (rotates unlocked ports, inspects silent/seal state, toggles silent exemptions, and highlights silent nodes when held). |
+
+All recipes live in `src/main/resources/data/freezefactory/recipe/`.
+
+### Building & Activating a Manual Box
+
+1. Place one `input_port`, one `output_port`, and one `controller` in the same chunk (within ±15 blocks vertically). Holding any of those three blocks renders a throttled holographic AABB preview (plus chunk boundaries and 3D port direction arrows).
+2. Ensure both ports face **into** the factory (sneak-right-click empty-handed or right-click with `seal_wrench` while unlocked to rotate) and no external pipe/hopper/comparator leaks across non-port faces.
+3. **Right-click the controller** (or apply a redstone rising edge) to run `AUDIT → PREWARM → SAMPLING → SEALED`:
+   - `REJECTED`: offending coordinates pulse red in world for 12s and appear in chat + Jade.
+   - `PREWARM` / `SAMPLING`: animated laser scanning plane sweeps the envelope while tracking dual conservation windows.
+   - `SEALED`: interior tickers freeze behind an armored steel-blue curtain with 1×1 cutouts exposing controller and ports; right-clicking an isolated port refuses rotation (`seal_wrench` included) so steady geometry stays locked.
+4. **Sneak-right-click the controller** (or break/move it, or run `/freezefactory unsealall`) to unseal losslessly with a 0.65s reverse blade animation.
+
+### Seal Diagnostic Wrench (`freezefactory:seal_wrench`) Controls
+
+- **Hold in hand**: renders see-through thermal overlays over nearby chunk-synced silent nodes — **cyan-blue** (`L1` sleep), **pulsing green** (`L2` virtualized), and **amber-gold** (`EXEMPT`).
+- **Right-click a port**: rotates inner facing (blocked with warning sound/message if owning box is isolated/sealed).
+- **Right-click a controller**: triggers inspect/activate/unseal.
+- **Right-click any other block**: prints real-time optimization status (Manual Sealed / Silent L1 / Silent L2 cluster size / Exempt / Native) to the action bar.
+- **Sneak-right-click any other block**: toggles persistent silent-mode exemption for that block position.
+
+With [Jade](https://modrinth.com/mod/jade) installed, looking at any sealed-box member **or** any silent-optimized node shows live status, throughput per minute (`items/min`), and frozen/cluster count.
+
+---
+
+## Operator Commands (Permission Level 2)
 
 | Command | Effect |
 |---|---|
-| `/freezefactory bench <n>` | Builds `n` (1–64) standard benchmark boxes, one per chunk, in a grid next to you, at your feet level. |
-| `/freezefactory unsealall` | Emergency unseal: every box that is not INACTIVE, in every loaded chunk of every dimension, is unfrozen and de-isolated, and set to INACTIVE. |
+| `/freezefactory bench <n>` | Builds `n` (1–64) 24-furnace benchmark boxes (`~170` block entities per box) in a per-chunk grid at feet level. |
+| `/freezefactory unsealall` | Losslessly unseals every non-`INACTIVE` manual box across all loaded chunks/dimensions and wakes all silent nodes. |
+| `/freezefactory silent status` | Reports live counts of `L1` sleeping nodes, `L2` active groups/blocks, and `EXEMPT` positions per dimension. |
+| `/freezefactory silent wakeall` | Immediately wakes all `L1`/`L2` silent-optimized nodes across all loaded dimensions (with lossless L2 catch-up). |
 
-Each benchmark box contains:
+---
 
-- 24 furnaces that smelt oak logs into charcoal and also burn logs as fuel.
-- An ingredient hopper chain, a fuel hopper chain, and a collector chain, about 170 block entities per box. So
-  `bench 12` gives roughly 2000 active block entities.
-- The controller, both ports, three supply chests full of logs that feed the input port, and a collection chest under
-  the output port.
+## Screenshots (Real Game Client, 1280×720)
 
-To compare MSPT, record it before sealing, then right-click each controller and record it again once every box
-reaches SEALED.
+| Scene | Preview | Notes |
+|---|---|---|
+| Manual Holographic Preview | [`01_manual_preview.png`](docs/screenshots/01_manual_preview.png) | Chunk boundary lines, green AABB envelope, 3D port arrows while holding `controller`. |
+| Manual Sampling Scanner | [`02_manual_sampling.png`](docs/screenshots/02_manual_sampling.png) | Cyan laser scanning plane, yellow top indicator, Jade progress & Chinese status. |
+| Manual Sealed + Jade | [`03_manual_sealed_jade.png`](docs/screenshots/03_manual_sealed_jade.png) | Seamless riveted armored curtain with 1×1 controller/port cutouts and Jade 3-line telemetry. |
+| Silent Mode + Wrench Overlay | [`04_silent_auto_wrench.png`](docs/screenshots/04_silent_auto_wrench.png) | Held `seal_wrench` highlighting L2 green cluster/furnace and L1 blue edge with zero curtain obstruction + Jade throughput. |
+| Wake-on-Touch GUI | [`05_silent_wake_gui.png`](docs/screenshots/05_silent_wake_gui.png) | Right-clicking a silently virtualized L2-A furnace wakes it on the same tick and opens the vanilla furnace screen seamlessly. |
+| Items & Tooltip | [`06_items_tooltip.png`](docs/screenshots/06_items_tooltip.png) | All 4 mod items in creative hotbar with localized multi-line `seal_wrench` tooltip. |
 
-## Error statement (§2.5.6)
+---
 
-The **long-run expected throughput equals the throughput measured during sampling**. For each resource, the relative
-error is bounded by about `1 / (sampled count)`. You control it with `minCount` and `windowTicks`, which set how many
-items each measurement window must contain. The black box uses cumulative targets
-(`floor(rate × elapsed) − already moved`) rather than batching. Its output therefore never drifts from the recipe by
-more than one item per resource. It never bursts, and it never runs while the box is unloaded.
+## Error Statement (§2.5.6)
 
-These deviations are known and accepted:
+Black-box execution (both manual `SEALED` boxes and silent `L2-B` clusters) uses cumulative integer targets (`floor(rate × elapsed) − already moved`) rather than bursty batches. Long-run expected throughput equals the converged sampling measurement within relative bound `~1 / (sampled count)`. Known accepted deviations: boundary `litTime` fractional fuel inside furnaces at window edges, and uncollected furnace XP while frozen (for L2-A single-furnace virtualization, burn/cook progress and fuel consumption are stepped directly).
 
-- **Fuel accounting (`litTime`)**: the fuel already burning inside a furnace when a window starts or ends is not
-  counted. The measured fuel cost can therefore be off by part of one fuel item per machine.
-- **Furnace experience**: furnaces do not collect experience while sealed.
+---
 
-## Configuration
+## Configuration Defaults (`config/freezefactory-local.toml`)
 
-`prewarmTicks` (600), `windowTicks` (1200), `minCount` (8), `tolerance` (0.10), `maxStallRatio` (0.02),
-`maxSamplingTicks` (12000), `pollTicks` (20), `backlogPolls` (1).
+- **`sampling`**: `prewarmTicks` (240), `windowTicks` (400), `minCount` (8), `tolerance` (0.10), `maxStallRatio` (0.02), `maxSamplingTicks` (12000)
+- **`executor`**: `pollTicks` (20), `backlogPolls` (1)
+- **`silent`**: `enabled` (`true`), `scanIntervalTicks` (40), `idleThresholdTicks` (100), `activeObserveTicks` (60), `silentWindowTicks` (200), `silentMinCount` (2), `wakeCooldownTicks` (200), `maxClusterSize` (16), `l1ProbeTicks` (40)

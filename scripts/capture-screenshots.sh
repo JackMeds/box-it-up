@@ -24,6 +24,9 @@ set_opt() {
   fi
 }
 set_opt "onboardAccessibility" "false"
+set_opt "tutorialStep" "none"
+set_opt "fov" "70"
+set_opt "bobView" "false"
 set_opt "lang" "zh_cn"
 set_opt "guiScale" "3"
 set_opt "renderDistance" "8"
