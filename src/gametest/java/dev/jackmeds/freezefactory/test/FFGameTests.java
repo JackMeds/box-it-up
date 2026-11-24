@@ -36,7 +36,7 @@ public final class FFGameTests {
     private static final Identifier EMPTY_STRUCTURE = Identifier.withDefaultNamespace("empty");
     private static final int DEFAULT_PADDING = 12;
 
-    private record TestEntry(String name, String group, int maxTicks, Consumer<GameTestHelper> body) {
+    private record TestEntry(String name, String group, boolean silentBatch, int maxTicks, Consumer<GameTestHelper> body) {
         Identifier id() {
             return Identifier.fromNamespaceAndPath(FreezeFactory.MODID, name);
         }
@@ -56,34 +56,34 @@ public final class FFGameTests {
 
     private static final List<TestEntry> ENTRIES = List.of(
             // Track A: server_* (7 tests)
-            new TestEntry("server_furnace_frozen", "server", 400, ServerGameTests::furnaceFrozen),
-            new TestEntry("server_ticker_cold_path", "server", 400, ServerGameTests::tickerColdPath),
-            new TestEntry("server_scheduled_ticks_preserved", "server", 400, ServerGameTests::scheduledTicksPreserved),
-            new TestEntry("server_isolation_blocks_external", "server", 400, ServerGameTests::isolationBlocksExternal),
-            new TestEntry("server_protection", "server", 400, ServerGameTests::protection),
-            new TestEntry("server_audit_leak", "server", 400, ServerGameTests::auditLeak),
-            new TestEntry("server_box_validation", "server", 400, ServerGameTests::boxValidation),
+            new TestEntry("server_furnace_frozen", "server", false, 400, ServerGameTests::furnaceFrozen),
+            new TestEntry("server_ticker_cold_path", "server", false, 400, ServerGameTests::tickerColdPath),
+            new TestEntry("server_scheduled_ticks_preserved", "server", false, 400, ServerGameTests::scheduledTicksPreserved),
+            new TestEntry("server_isolation_blocks_external", "server", false, 400, ServerGameTests::isolationBlocksExternal),
+            new TestEntry("server_protection", "server", false, 400, ServerGameTests::protection),
+            new TestEntry("server_audit_leak", "server", false, 400, ServerGameTests::auditLeak),
+            new TestEntry("server_box_validation", "server", false, 400, ServerGameTests::boxValidation),
 
             // Track B: profiling_* (4 tests)
-            new TestEntry("profiling_recipe_positive", "profiling", 3200, ProfilingGameTests::recipePositive),
-            new TestEntry("profiling_recipe_negative_prestuffed", "profiling", 3200, ProfilingGameTests::recipeNegativePrestuffed),
-            new TestEntry("profiling_executor_atomic", "profiling", 400, ProfilingGameTests::executorAtomic),
-            new TestEntry("profiling_ledger_counts", "profiling", 400, ProfilingGameTests::ledgerCounts),
+            new TestEntry("profiling_recipe_positive", "profiling", false, 3200, ProfilingGameTests::recipePositive),
+            new TestEntry("profiling_recipe_negative_prestuffed", "profiling", false, 3200, ProfilingGameTests::recipeNegativePrestuffed),
+            new TestEntry("profiling_executor_atomic", "profiling", false, 400, ProfilingGameTests::executorAtomic),
+            new TestEntry("profiling_ledger_counts", "profiling", false, 400, ProfilingGameTests::ledgerCounts),
 
             // Stage 2: e2e_* (4 tests)
-            new TestEntry("e2e_full_flow", "e2e", 3400, E2EGameTests::fullFlow),
-            new TestEntry("e2e_bypass_rejected", "e2e", 400, E2EGameTests::bypassRejected),
-            new TestEntry("e2e_controller_removed", "e2e", 400, E2EGameTests::controllerRemoved),
-            new TestEntry("e2e_dangling_reconcile", "e2e", 400, E2EGameTests::danglingReconcile),
+            new TestEntry("e2e_full_flow", "e2e", false, 3400, E2EGameTests::fullFlow),
+            new TestEntry("e2e_bypass_rejected", "e2e", false, 400, E2EGameTests::bypassRejected),
+            new TestEntry("e2e_controller_removed", "e2e", false, 400, E2EGameTests::controllerRemoved),
+            new TestEntry("e2e_dangling_reconcile", "e2e", false, 400, E2EGameTests::danglingReconcile),
 
-            // CR-3: silent auto-takeover, wrench & bugfixes (7 tests)
-            new TestEntry("cr3_silent_l1_idle_sleep_and_wake", "cr3", 200, SilentAndPolishGameTests::l1IdleSleepAndWake),
-            new TestEntry("cr3_silent_l2_single_furnace_virtualize", "cr3", 400, SilentAndPolishGameTests::l2SingleFurnaceVirtualize),
-            new TestEntry("cr3_silent_l2_cluster_virtualize", "cr3", 700, SilentAndPolishGameTests::l2ClusterVirtualize),
-            new TestEntry("cr3_silent_wake_on_interact_and_exempt", "cr3", 300, SilentAndPolishGameTests::silentWakeOnInteractAndExempt),
-            new TestEntry("cr3_port_rotation_locked_while_sealed", "cr3", 100, SilentAndPolishGameTests::portRotationLockedWhileSealed),
-            new TestEntry("cr3_slow_sampling_no_window_inflation", "cr3", 200, SilentAndPolishGameTests::slowSamplingNoWindowInflation),
-            new TestEntry("cr3_manual_overrides_silent", "cr3", 200, SilentAndPolishGameTests::manualOverridesSilent)
+            // CR-3: silent auto-takeover, wrench & bugfixes (7 tests; silent tests run in isolated silent batch)
+            new TestEntry("cr3_silent_l1_idle_sleep_and_wake", "cr3", true, 200, SilentAndPolishGameTests::l1IdleSleepAndWake),
+            new TestEntry("cr3_silent_l2_single_furnace_virtualize", "cr3", true, 400, SilentAndPolishGameTests::l2SingleFurnaceVirtualize),
+            new TestEntry("cr3_silent_l2_cluster_virtualize", "cr3", true, 700, SilentAndPolishGameTests::l2ClusterVirtualize),
+            new TestEntry("cr3_silent_wake_on_interact_and_exempt", "cr3", true, 300, SilentAndPolishGameTests::silentWakeOnInteractAndExempt),
+            new TestEntry("cr3_port_rotation_locked_while_sealed", "cr3", false, 100, SilentAndPolishGameTests::portRotationLockedWhileSealed),
+            new TestEntry("cr3_slow_sampling_no_window_inflation", "cr3", false, 200, SilentAndPolishGameTests::slowSamplingNoWindowInflation),
+            new TestEntry("cr3_manual_overrides_silent", "cr3", true, 200, SilentAndPolishGameTests::manualOverridesSilent)
     );
 
     private FFGameTests() {
@@ -111,8 +111,10 @@ public final class FFGameTests {
             return;
         }
 
-        Holder<TestEnvironmentDefinition<?>> env = event.registerEnvironment(
+        Holder<TestEnvironmentDefinition<?>> defaultEnv = event.registerEnvironment(
                 Identifier.fromNamespaceAndPath(FreezeFactory.MODID, "default"));
+        Holder<TestEnvironmentDefinition<?>> silentEnv = event.registerEnvironment(
+                Identifier.fromNamespaceAndPath(FreezeFactory.MODID, "silent"));
 
         int registered = 0;
         for (TestEntry entry : ENTRIES) {
@@ -121,7 +123,7 @@ public final class FFGameTests {
             }
             Identifier id = entry.id();
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(
-                    env,
+                    entry.silentBatch() ? silentEnv : defaultEnv,
                     Level.OVERWORLD,
                     EMPTY_STRUCTURE,
                     entry.maxTicks(),

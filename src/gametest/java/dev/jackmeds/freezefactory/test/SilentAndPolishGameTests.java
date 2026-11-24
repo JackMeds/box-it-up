@@ -47,7 +47,7 @@ public final class SilentAndPolishGameTests {
         FFConfig.setOverride(FFConfig.Key.SILENT_SCAN_INTERVAL_TICKS, 5);
         FFConfig.setOverride(FFConfig.Key.SILENT_IDLE_THRESHOLD_TICKS, 20);
         FFConfig.setOverride(FFConfig.Key.SILENT_ACTIVE_OBSERVE_TICKS, 20);
-        FFConfig.setOverride(FFConfig.Key.SILENT_WINDOW_TICKS, 40);
+        FFConfig.setOverride(FFConfig.Key.SILENT_WINDOW_TICKS, 110);
         FFConfig.setOverride(FFConfig.Key.SILENT_MIN_COUNT, 1);
         FFConfig.setOverride(FFConfig.Key.SILENT_WAKE_COOLDOWN_TICKS, 30);
         FFConfig.setOverride(FFConfig.Key.SILENT_L1_PROBE_TICKS, 5);
@@ -91,7 +91,8 @@ public final class SilentAndPolishGameTests {
                     FurnaceBlockEntity furnace = (FurnaceBlockEntity) level.getBlockEntity(furnacePos);
                     helper.assertTrue(furnace != null && !furnace.getItem(1).isEmpty(),
                             "Furnace fuel should remain valid upon waking");
-                    FFServices.silent().wakeAll(level);
+                    FFServices.silent().wakeAt(level, furnacePos, false);
+                    FFServices.silent().wakeAt(level, hopperPos, false);
                 })
                 .thenSucceed();
     }
@@ -112,7 +113,7 @@ public final class SilentAndPolishGameTests {
         AtomicInteger ingotsAtVirtualize = new AtomicInteger();
 
         helper.startSequence()
-                .thenExecuteAfter(55, () -> {
+                .thenExecuteAfter(60, () -> {
                     Optional<SilentNodeInfo> info = FFServices.silent().inspect(level, furnacePos);
                     helper.assertTrue(info.isPresent() && info.get().mode() == SilentMode.L2_ACTIVE_VIRTUAL,
                             "Active standalone blast furnace should enter L2_ACTIVE_VIRTUAL, got " + info);
@@ -129,7 +130,7 @@ public final class SilentAndPolishGameTests {
                     helper.assertTrue(ingotsNow > ingotsAtVirtualize.get(),
                             "L2-A virtualized blast furnace must keep producing iron ingots (before="
                                     + ingotsAtVirtualize.get() + ", now=" + ingotsNow + ")");
-                    FFServices.silent().wakeAll(level);
+                    FFServices.silent().wakeAt(level, furnacePos, false);
                 })
                 .thenSucceed();
     }
@@ -138,7 +139,6 @@ public final class SilentAndPolishGameTests {
     public static void l2ClusterVirtualize(GameTestHelper helper) {
         SingleChunkArena arena = SingleChunkArena.prepare(helper);
         enableSilentFast();
-        FFConfig.setOverride(FFConfig.Key.SILENT_WINDOW_TICKS, 110);
         ServerLevel level = arena.level();
 
         // Standard 2-input + bottom-output furnace topology:
@@ -197,7 +197,7 @@ public final class SilentAndPolishGameTests {
                     helper.assertTrue(outNow > outAtL2.get(),
                             "L2-B cluster should continue producing iron ingots into external output chest (before="
                                     + outAtL2.get() + ", now=" + outNow + ")");
-                    FFServices.silent().wakeAll(level);
+                    FFServices.silent().wakeAt(level, furnacePos, false);
                 })
                 .thenSucceed();
     }
@@ -216,7 +216,7 @@ public final class SilentAndPolishGameTests {
         furnace.setItem(1, new ItemStack(Items.COAL, 16));
 
         helper.startSequence()
-                .thenExecuteAfter(55, () -> {
+                .thenExecuteAfter(60, () -> {
                     helper.assertTrue(FFServices.silent().isSilentFrozen(level, furnacePos),
                             "Furnace should be silently frozen before wake");
                     FFServices.silent().wakeAt(level, furnacePos, true);
@@ -233,7 +233,7 @@ public final class SilentAndPolishGameTests {
                             "Exempt furnace must never re-enter silent freeze");
                     helper.assertTrue(FFServices.silent().isExempt(level, furnacePos),
                             "Furnace must remain exempt");
-                    FFServices.silent().wakeAll(level);
+                    FFServices.silent().toggleExempt(level, furnacePos);
                 })
                 .thenSucceed();
     }
@@ -354,7 +354,7 @@ public final class SilentAndPolishGameTests {
                             "Ticker should be unfrozen during manual PREWARM");
                     control.deisolate(level, ctrlPos);
                     SealDataAccess.remove(level, ctrlPos);
-                    FFServices.silent().wakeAll(level);
+                    FFServices.silent().wakeAt(level, idleFurnace, false);
                 })
                 .thenSucceed();
     }

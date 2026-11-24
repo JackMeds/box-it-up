@@ -2,6 +2,7 @@
 # accept.sh <GATE> — 唯一验收入口（PLAN §4.1）。退出码: 0 PASS, 1 FAIL, 3 REFUSED, 2 用法错误。
 # 计数器说明: 步骤1-4 的廉价预检失败不消耗次数(不跑重型命令); 进入步骤5 即 +1(最多 2 次, 第 3 次拒绝)。
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+export JAVA_HOME="${JAVA_HOME:-/home/jackmeds/.local/jdks/jdk-25}"
 GATE="${1:-}"
 [[ "$GATE" =~ ^(S0|A|B|C|D|COMPAT-TESTS|S2|COMPAT|FIX-[A-Za-z0-9_-]+)$ ]] || { echo "usage: accept.sh <S0|A|B|C|D|COMPAT-TESTS|S2|COMPAT|FIX-n>"; exit 2; }
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "not a git repo"; exit 2; }
