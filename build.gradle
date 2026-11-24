@@ -58,6 +58,8 @@ def ffSmoke = System.getenv('FF_SMOKE') ?: System.getProperty('freezefactory.smo
 def ffExpectJade = System.getenv('FF_EXPECT_JADE') ?: '0'
 def ffShowcase = System.getenv('FF_SHOWCASE') ?: System.getProperty('freezefactory.showcase', 'false')
 def ffShowcaseDir = System.getenv('FF_SHOWCASE_DIR') ?: System.getProperty('ff.showcase.dir', project.file('docs/screenshots').absolutePath)
+def ffBenchmark = System.getenv('FF_BENCHMARK') ?: System.getProperty('freezefactory.benchmark', 'false')
+def ffBenchmarkOut = System.getenv('FF_BENCHMARK_OUT') ?: System.getProperty('ff.benchmark.out', project.file('docs/release/benchmark_data.json').absolutePath)
 def ffCompatMod = System.getProperty('ff.compat.mod', System.getenv('FF_COMPAT_MOD') ?: '')
 def ffCompatModsDir = System.getProperty('ff.compat.modsDir', System.getenv('FF_COMPAT_MODS_DIR') ?: '')
 def ffCompatNoFF = System.getProperty('ff.compat.noFF', System.getenv('FF_COMPAT_NO_FF') ?: '0')
@@ -83,6 +85,15 @@ neoForge {
             server()
             programArgument '--nogui'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'freezefactory.benchmark', (ffBenchmark == '1' ? 'true' : ffBenchmark)
+            systemProperty 'ff.benchmark.out', ffBenchmarkOut
+            environment 'FF_BENCHMARK', ffBenchmark
+            environment 'FF_BENCHMARK_OUT', ffBenchmarkOut
+            if (ffBenchmark == '1' || ffBenchmark == 'true') {
+                gameDirectory = project.file('run/bench')
+            } else {
+                gameDirectory = project.file('run/server')
+            }
         }
 
         // 无头 GameTest：./gradlew runGameTestServer

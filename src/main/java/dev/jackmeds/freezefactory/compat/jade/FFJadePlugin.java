@@ -182,7 +182,9 @@ public final class FFJadePlugin implements IWailaPlugin {
                 case AUDIT -> Component.translatable(FFLang.JADE_STATUS_AUDIT);
                 case PREWARM -> Component.translatable(FFLang.JADE_STATUS_PREWARM, percent);
                 case SAMPLING -> Component.translatable(FFLang.JADE_STATUS_SAMPLING, percent);
-                case SEALED -> Component.translatable(FFLang.JADE_STATUS_SEALED);
+                case SEALED -> Component.translatable(FFLang.JADE_STATUS_SEALED)
+                        .append(" · ")
+                        .append(Component.translatable(box.displayStyle().translationKey()));
                 case REJECTED -> {
                     Optional<RejectDiagnostic> diag = box.rejectDiagnostic();
                     if (diag.isPresent()) {

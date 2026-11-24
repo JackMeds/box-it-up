@@ -73,8 +73,10 @@ public final class FFConfig {
     private static final ModConfigSpec.IntValue SILENT_WAKE_COOLDOWN_TICKS;
     private static final ModConfigSpec.IntValue SILENT_MAX_CLUSTER_SIZE;
     private static final ModConfigSpec.IntValue SILENT_L1_PROBE_TICKS;
+    private static final ModConfigSpec.ConfigValue<String> DEFAULT_DISPLAY_STYLE;
 
     private static final Map<Key, Number> OVERRIDES = new ConcurrentHashMap<>();
+    private static volatile SealDisplayStyle displayStyleOverride;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -115,6 +117,9 @@ public final class FFConfig {
                 .defineInRange(Key.SILENT_MAX_CLUSTER_SIZE.configName(), 16, 2, 64);
         SILENT_L1_PROBE_TICKS = b.comment("Ticks between lightweight L1 neighbor probes")
                 .defineInRange(Key.SILENT_L1_PROBE_TICKS.configName(), 40, 1, 1200);
+        b.pop().comment("Visual seal box display defaults (CR-4)").push("visual");
+        DEFAULT_DISPLAY_STYLE = b.comment("Default seal visual mode: monochrome, armored, barrier, glint, frost, minimal")
+                .define("defaultDisplayStyle", SealDisplayStyle.MONOCHROME.getSerializedName());
         b.pop();
         SPEC = b.build();
     }
@@ -194,11 +199,28 @@ public final class FFConfig {
         return resolve(Key.SILENT_L1_PROBE_TICKS, SILENT_L1_PROBE_TICKS).intValue();
     }
 
+    public static SealDisplayStyle defaultDisplayStyle() {
+        SealDisplayStyle ov = displayStyleOverride;
+        if (ov != null) {
+            return ov;
+        }
+        return SPEC.isLoaded() ? SealDisplayStyle.byName(DEFAULT_DISPLAY_STYLE.get()) : SealDisplayStyle.MONOCHROME;
+    }
+
+    public static void setDisplayStyleOverride(SealDisplayStyle style) {
+        displayStyleOverride = style;
+    }
+
+    public static void clearDisplayStyleOverride() {
+        displayStyleOverride = null;
+    }
+
     /** Overrides every key with its PLAN §2.5.7 / CR-3 test value. */
     public static void useTestDefaults() {
         for (Key k : Key.values()) {
             OVERRIDES.put(k, k.testValue());
         }
+        displayStyleOverride = null;
     }
 
     /** In-memory override of one key (takes precedence over the config file). */
@@ -216,6 +238,7 @@ public final class FFConfig {
 
     public static void clearOverrides() {
         OVERRIDES.clear();
+        displayStyleOverride = null;
     }
 
     private static Number resolve(Key key, ModConfigSpec.ConfigValue<? extends Number> value) {

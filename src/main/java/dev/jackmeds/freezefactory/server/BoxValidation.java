@@ -1,5 +1,6 @@
 package dev.jackmeds.freezefactory.server;
 
+import dev.jackmeds.freezefactory.api.FFConfig;
 import dev.jackmeds.freezefactory.api.RejectDiagnostic;
 import dev.jackmeds.freezefactory.api.RejectReason;
 import dev.jackmeds.freezefactory.api.SealBox;
@@ -230,7 +231,7 @@ public final class BoxValidation {
 
         return new SealBox(new BlockPos(minX, minY, minZ), new BlockPos(maxX, maxY, maxZ),
                 controllerPos, inputPortPos, outputPortPos, SealState.INACTIVE, Optional.empty(),
-                Optional.empty(), 0, 0, List.of());
+                Optional.empty(), 0, 0, List.of(), FFConfig.defaultDisplayStyle());
     }
 
     private static boolean isExternalPortSideFeeder(BlockPos candidate, BlockPos portPos, BlockPos portInner) {

@@ -1,0 +1,50 @@
+name: Bug Report
+description: Report a bug, unexpected unseal, tick crash, or rendering issue in Box It Up (BIU).
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for reporting an issue in **Box It Up (BIU)**! Please fill out the details below so we can reproduce it cleanly.
+  - type: input
+    id: versions
+    attributes:
+      label: Minecraft / NeoForge / BIU Versions
+      description: Example - MC 26.3, NeoForge 26.3.0.103, BIU 0.1.0
+      placeholder: MC 26.3 / NeoForge 26.3.0.103 / BIU 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Optimization Mode Involved
+      options:
+        - Zero-Config Silent Mode (L1 / L2)
+        - Manual Seal Box (Time-Freeze Grayscale)
+        - Manual Seal Box (Armored / Barrier / Glint / Frost / Minimal)
+        - Seal Diagnostic Wrench / Port / Controller Interaction
+        - Client Rendering / Jade Integration
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What Happened?
+      description: Describe the expected vs. actual behavior, including exact items lost/duplicated or error message.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Place setup...
+        2. Activate box or wait for silent takeover...
+        3. Observe issue...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs (latest.log / crash report)
+      render: text

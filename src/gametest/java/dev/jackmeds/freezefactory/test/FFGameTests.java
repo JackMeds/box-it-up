@@ -83,7 +83,8 @@ public final class FFGameTests {
             new TestEntry("cr3_silent_wake_on_interact_and_exempt", "cr3", "silent", 300, SilentAndPolishGameTests::silentWakeOnInteractAndExempt),
             new TestEntry("cr3_port_rotation_locked_while_sealed", "cr3", "default", 100, SilentAndPolishGameTests::portRotationLockedWhileSealed),
             new TestEntry("cr3_slow_sampling_no_window_inflation", "cr3", "custom_cfg", 200, SilentAndPolishGameTests::slowSamplingNoWindowInflation),
-            new TestEntry("cr3_manual_overrides_silent", "cr3", "silent", 200, SilentAndPolishGameTests::manualOverridesSilent)
+            new TestEntry("cr3_manual_overrides_silent", "cr3", "silent", 200, SilentAndPolishGameTests::manualOverridesSilent),
+            new TestEntry("cr4_display_style_cycle_and_biu_command", "cr4", "default", 100, SilentAndPolishGameTests::displayStyleCycleAndBiuCommand)
     );
 
     private FFGameTests() {

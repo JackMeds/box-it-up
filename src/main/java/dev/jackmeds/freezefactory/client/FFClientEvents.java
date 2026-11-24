@@ -17,6 +17,7 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
+import net.neoforged.neoforge.client.event.TextureAtlasStitchedEvent;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -34,6 +35,12 @@ public final class FFClientEvents {
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(FFRegistry.CONTROLLER_BE.get(), context -> new CurtainRenderer());
+    }
+
+    @SubscribeEvent
+    public static void onAtlasStitched(TextureAtlasStitchedEvent event) {
+        MonochromeBlockAtlas.onAtlasStitched(event);
+        CurtainRenderer.invalidateAllCaches();
     }
 
     @SubscribeEvent
@@ -84,8 +91,9 @@ public final class FFClientEvents {
             event.getToolTip().add(Component.translatable(FFLang.TOOLTIP_OUTPUT_PORT_2).withStyle(ChatFormatting.GOLD));
         } else if (stack.is(FFRegistry.SEAL_WRENCH.get())) {
             event.getToolTip().add(Component.translatable(FFLang.TOOLTIP_WRENCH_1).withStyle(ChatFormatting.GRAY));
-            event.getToolTip().add(Component.translatable(FFLang.TOOLTIP_WRENCH_2).withStyle(ChatFormatting.AQUA));
-            event.getToolTip().add(Component.translatable(FFLang.TOOLTIP_WRENCH_3).withStyle(ChatFormatting.GREEN));
+            event.getToolTip().add(Component.translatable(FFLang.TOOLTIP_WRENCH_2).withStyle(ChatFormatting.YELLOW));
+            event.getToolTip().add(Component.translatable(FFLang.TOOLTIP_WRENCH_3).withStyle(ChatFormatting.AQUA));
+            event.getToolTip().add(Component.translatable(FFLang.TOOLTIP_WRENCH_4).withStyle(ChatFormatting.GREEN));
         }
     }
 
@@ -93,6 +101,7 @@ public final class FFClientEvents {
     public static void onClientChunkUnload(ChunkEvent.Unload event) {
         if (event.getLevel() instanceof ClientLevel level) {
             ClientSilentView.removeClientChunk(level.dimension(), event.getChunk().getPos());
+            CurtainRenderer.invalidateAllCaches();
         }
     }
 
@@ -100,6 +109,7 @@ public final class FFClientEvents {
     public static void onClientLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ClientLevel level) {
             ClientSilentView.clearDimension(level.dimension());
+            CurtainRenderer.invalidateAllCaches();
         }
     }
 }

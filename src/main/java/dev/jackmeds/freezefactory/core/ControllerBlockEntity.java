@@ -14,6 +14,7 @@ import dev.jackmeds.freezefactory.api.SamplingStepResult;
 import dev.jackmeds.freezefactory.api.SealBox;
 import dev.jackmeds.freezefactory.api.SealControl;
 import dev.jackmeds.freezefactory.api.SealDataAccess;
+import dev.jackmeds.freezefactory.api.SealDisplayStyle;
 import dev.jackmeds.freezefactory.api.SealState;
 import dev.jackmeds.freezefactory.api.ValidationResult;
 import dev.jackmeds.freezefactory.registry.FFRegistry;
@@ -57,6 +58,7 @@ public class ControllerBlockEntity extends BlockEntity {
     private static final String KEY_POLL_COUNTER = "poll_counter";
     private static final String KEY_EXEC_RECIPE = "executor_recipe";
     private static final String KEY_EXEC_STATE = "executor_state";
+    private static final String KEY_PREFERRED_STYLE = "preferred_style";
 
     private SealState lastState = SealState.INACTIVE;
     private Optional<RejectDiagnostic> lastDiagnostic = Optional.empty();
@@ -65,6 +67,7 @@ public class ControllerBlockEntity extends BlockEntity {
     private boolean owned;
     private int pollCounter;
     private long lastPublishTick;
+    private @Nullable SealDisplayStyle preferredStyle;
 
     private @Nullable SamplingSession session;
     private @Nullable BlackBoxExecutor executor;
@@ -140,6 +143,9 @@ public class ControllerBlockEntity extends BlockEntity {
         setLastResult(SealState.AUDIT, Optional.empty());
         ValidationResult result = control.validateAndCreateBox(level, worldPosition);
         SealBox box = result.box();
+        if (box != null && preferredStyle != null) {
+            box = box.withDisplayStyle(preferredStyle);
+        }
         if (!result.isOk() || box == null) {
             RejectDiagnostic diagnostic = result.error() != null ? result.error()
                     : RejectDiagnostic.of(RejectReason.PORTS_NOT_FOUND);
@@ -372,6 +378,33 @@ public class ControllerBlockEntity extends BlockEntity {
         }
     }
 
+    /** Lossless benchmark helper: transitions a valid factory directly into SEALED with active black-box executor. */
+    public boolean sealForBenchmark(ServerLevel level, Recipe recipe) {
+        Optional<SealControl> controlOpt = FFServices.control();
+        if (controlOpt.isEmpty()) {
+            return false;
+        }
+        SealControl control = controlOpt.get();
+        ValidationResult res = control.validateAndCreateBox(level, worldPosition);
+        if (!res.isOk() || res.box() == null) {
+            return false;
+        }
+        SealBox box = preferredStyle != null ? res.box().withDisplayStyle(preferredStyle) : res.box();
+        control.isolate(level, box.withState(SealState.PREWARM).withSamplingProgress(1000));
+        owned = true;
+        seal(level, box.withState(SealState.PREWARM), recipe, controlOpt);
+        return true;
+    }
+
+    /** Lossless unseal helper for benchmark phase transitions. */
+    public void unsealForBenchmark(ServerLevel level) {
+        Optional<SealControl> controlOpt = FFServices.control();
+        if (controlOpt.isPresent()) {
+            releaseBox(level, controlOpt.get());
+        }
+        setLastResult(SealState.INACTIVE, Optional.empty());
+    }
+
     private void seal(ServerLevel level, SealBox box, Recipe recipe, Optional<SealControl> control) {
         Optional<BlackBoxExecutor.Factory> factory = FFServices.executorFactory();
         if (control.isEmpty() || factory.isEmpty()) {
@@ -436,6 +469,27 @@ public class ControllerBlockEntity extends BlockEntity {
         SealDataAccess.remove(level, pos);
     }
 
+    public SealDisplayStyle cycleDisplayStyle(ServerLevel level, @Nullable Player player) {
+        Optional<SealBox> existing = SealDataAccess.boxByController(level, worldPosition);
+        SealDisplayStyle current = existing.map(SealBox::displayStyle)
+                .orElseGet(() -> preferredStyle != null ? preferredStyle : FFConfig.defaultDisplayStyle());
+        SealDisplayStyle next = current.next();
+        setDisplayStyle(level, next);
+        level.playSound(null, worldPosition, SoundEvents.COMPARATOR_CLICK, SoundSource.BLOCKS, 0.9f, 1.15f);
+        if (player != null) {
+            player.sendOverlayMessage(Component.translatable(FFLang.WRENCH_STYLE_CHANGED,
+                    Component.translatable(next.translationKey())));
+        }
+        return next;
+    }
+
+    public void setDisplayStyle(ServerLevel level, SealDisplayStyle style) {
+        this.preferredStyle = style;
+        setChanged();
+        SealDataAccess.boxByController(level, worldPosition)
+                .ifPresent(box -> SealDataAccess.upsert(level, box.withDisplayStyle(style)));
+    }
+
     // ------------------------------------------------------------------ persistence (§2.8.1)
 
     @Override
@@ -446,6 +500,7 @@ public class ControllerBlockEntity extends BlockEntity {
         powered = input.getBooleanOr(KEY_POWERED, false);
         owned = input.getBooleanOr(KEY_OWNED, false);
         pollCounter = Math.max(0, input.getIntOr(KEY_POLL_COUNTER, 0));
+        preferredStyle = input.read(KEY_PREFERRED_STYLE, SealDisplayStyle.CODEC).orElse(null);
         session = null;
         executor = null;
         Optional<Recipe> recipe = input.read(KEY_EXEC_RECIPE, Recipe.CODEC);
@@ -465,6 +520,9 @@ public class ControllerBlockEntity extends BlockEntity {
         output.putBoolean(KEY_POWERED, powered);
         output.putBoolean(KEY_OWNED, owned);
         output.putInt(KEY_POLL_COUNTER, pollCounter);
+        if (preferredStyle != null) {
+            output.store(KEY_PREFERRED_STYLE, SealDisplayStyle.CODEC, preferredStyle);
+        }
         if (executor != null) {
             output.store(KEY_EXEC_RECIPE, Recipe.CODEC, executor.recipe());
             executor.saveState(output.child(KEY_EXEC_STATE));

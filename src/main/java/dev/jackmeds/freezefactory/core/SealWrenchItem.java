@@ -47,7 +47,11 @@ public class SealWrenchItem extends Item {
         }
         if (level instanceof ServerLevel serverLevel) {
             if (level.getBlockEntity(pos) instanceof ControllerBlockEntity controller) {
-                controller.activate(serverLevel, player);
+                if (player.isShiftKeyDown()) {
+                    controller.cycleDisplayStyle(serverLevel, player);
+                } else {
+                    controller.activate(serverLevel, player);
+                }
                 return InteractionResult.SUCCESS_SERVER;
             }
             if (player.isShiftKeyDown()) {

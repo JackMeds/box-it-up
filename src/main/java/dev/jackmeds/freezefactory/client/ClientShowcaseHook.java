@@ -6,6 +6,7 @@ import dev.jackmeds.freezefactory.api.FFConfig;
 import dev.jackmeds.freezefactory.api.FFServices;
 import dev.jackmeds.freezefactory.api.PortLedgerAccess;
 import dev.jackmeds.freezefactory.api.SealBox;
+import dev.jackmeds.freezefactory.api.SealDisplayStyle;
 import dev.jackmeds.freezefactory.api.SealState;
 import dev.jackmeds.freezefactory.core.ControllerBlockEntity;
 import dev.jackmeds.freezefactory.profiling.PortBlock;
@@ -57,11 +58,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Automated showcase &amp; real-game screenshot capture hook (CR-3).
+ * Automated showcase &amp; English real-game screenshot capture hook (CR-4).
  * <p>
- * Active ONLY when {@code -Dfreezefactory.showcase=true} or {@code FF_SHOWCASE=1}. Never interferes with normal
- * gameplay or {@code smoke-client.sh}. Creates a fresh superflat creative world (surface Y=4), builds bright sunlit
- * manual &amp; silent production demonstrations, locks camera gravity/rotation cleanly, and captures 6 native 1280x720 PNGs.
+ * Active ONLY when {@code -Dfreezefactory.showcase=true} or {@code FF_SHOWCASE=1}. Captures 10 crisp 1280x720 English
+ * screenshots covering the new 3D SVG-designed blocks, preview, laser sampling, 4 signature display styles, silent
+ * auto-takeover + wrench overlay, lossless wake-on-touch GUI, and all 4 mod items + English tooltip.
  */
 @EventBusSubscriber(modid = FreezeFactory.MODID, value = Dist.CLIENT)
 public final class ClientShowcaseHook {
@@ -74,22 +75,30 @@ public final class ClientShowcaseHook {
         CREATE_WORLD,
         WAIT_INGAME,
         SETUP_SCENE,
-        SHOT_1_PREPARE,
-        SHOT_1_CAPTURE,
+        SHOT_1_HERO_PREPARE,
+        SHOT_1_HERO_CAPTURE,
+        SHOT_2_PREVIEW_PREPARE,
+        SHOT_2_PREVIEW_CAPTURE,
         ACTIVATE_MANUAL,
         WAIT_SAMPLING,
-        SHOT_2_PREPARE,
-        SHOT_2_CAPTURE,
+        SHOT_3_SAMPLING_PREPARE,
+        SHOT_3_SAMPLING_CAPTURE,
         WAIT_SEALED,
-        SHOT_3_PREPARE,
-        SHOT_3_CAPTURE,
+        SHOT_4_MONO_PREPARE,
+        SHOT_4_MONO_CAPTURE,
+        SHOT_5_ARMORED_PREPARE,
+        SHOT_5_ARMORED_CAPTURE,
+        SHOT_6_BARRIER_PREPARE,
+        SHOT_6_BARRIER_CAPTURE,
+        SHOT_7_GLINT_PREPARE,
+        SHOT_7_GLINT_CAPTURE,
         WAIT_SILENT,
-        SHOT_4_PREPARE,
-        SHOT_4_CAPTURE,
-        SHOT_5_OPEN_GUI,
-        SHOT_5_CAPTURE,
-        SHOT_6_OPEN_INV,
-        SHOT_6_CAPTURE,
+        SHOT_8_SILENT_PREPARE,
+        SHOT_8_SILENT_CAPTURE,
+        SHOT_9_WAKE_GUI_OPEN,
+        SHOT_9_WAKE_GUI_CAPTURE,
+        SHOT_10_INV_OPEN,
+        SHOT_10_INV_CAPTURE,
         WAIT_WRITE,
         DONE
     }
@@ -97,10 +106,12 @@ public final class ClientShowcaseHook {
     private static Stage stage = Stage.WAIT_MENU;
     private static int stageTicks;
     private static int totalTicks;
+    private static volatile boolean sceneReady;
     private static volatile @Nullable String pendingCaptureFile;
     private static volatile boolean captureInFlight;
     private static volatile int capturesCompleted;
 
+    private static BlockPos heroCenter = BlockPos.ZERO;
     private static BlockPos manualOrigin = BlockPos.ZERO;
     private static BlockPos manualCtrl = BlockPos.ZERO;
     private static BlockPos manualInPort = BlockPos.ZERO;
@@ -122,7 +133,7 @@ public final class ClientShowcaseHook {
             return;
         }
         totalTicks++;
-        if (totalTicks > 4000) {
+        if (totalTicks > 5500) {
             LOGGER.error("FF_SHOWCASE timeout at stage {}", stage);
             stage = Stage.DONE;
             Minecraft.getInstance().stop();
@@ -140,75 +151,123 @@ public final class ClientShowcaseHook {
             case CREATE_WORLD -> { /* async load */ }
             case WAIT_INGAME -> handleWaitIngame(mc);
             case SETUP_SCENE -> handleSetupScene(mc);
-            case SHOT_1_PREPARE -> {
+            case SHOT_1_HERO_PREPARE -> {
                 if (stageTicks == 1) {
-                    // Stand INSIDE chunk (2,2) at o.offset(2, 4.2, 0.8) looking diagonally across the entire manual line
+                    selectHotbarAndView(mc, new ItemStack(FFRegistry.SEAL_WRENCH.get()),
+                            new Vec3(heroCenter.getX() + 0.5, heroCenter.getY() + 1.85, heroCenter.getZ() - 3.3),
+                            new Vec3(heroCenter.getX() + 0.5, heroCenter.getY() + 0.55, heroCenter.getZ() + 0.5));
+                }
+                if (stageTicks >= 32) {
+                    requestShot("01_controller_and_ports.png");
+                    transition(Stage.SHOT_1_HERO_CAPTURE);
+                }
+            }
+            case SHOT_1_HERO_CAPTURE -> transition(Stage.SHOT_2_PREVIEW_PREPARE);
+            case SHOT_2_PREVIEW_PREPARE -> {
+                if (stageTicks == 1) {
                     selectHotbarAndView(mc, new ItemStack(FFRegistry.CONTROLLER_ITEM.get()),
                             new Vec3(manualOrigin.getX() + 2.2, manualOrigin.getY() + 4.4, manualOrigin.getZ() + 0.8),
                             Vec3.atCenterOf(manualOrigin.offset(6, 1, 5)));
                 }
-                if (stageTicks >= 35) {
-                    requestShot("01_manual_preview.png");
-                    transition(Stage.SHOT_1_CAPTURE);
+                if (stageTicks >= 30) {
+                    requestShot("02_manual_preview_3d.png");
+                    transition(Stage.SHOT_2_PREVIEW_CAPTURE);
                 }
             }
-            case SHOT_1_CAPTURE -> transition(Stage.ACTIVATE_MANUAL);
+            case SHOT_2_PREVIEW_CAPTURE -> transition(Stage.ACTIVATE_MANUAL);
             case ACTIVATE_MANUAL -> handleActivateManual(mc);
             case WAIT_SAMPLING -> handleWaitSampling(mc);
-            case SHOT_2_PREPARE -> {
+            case SHOT_3_SAMPLING_PREPARE -> {
                 if (stageTicks == 1) {
-                    // Aim directly at manualCtrl from ~3.4 blocks away so Jade displays sampling % + laser plane clearly
                     selectHotbarAndView(mc, ItemStack.EMPTY,
                             new Vec3(manualCtrl.getX() + 0.5, manualCtrl.getY() + 1.8, manualCtrl.getZ() - 3.0),
                             Vec3.atCenterOf(manualCtrl));
                 }
-                if (stageTicks >= 16) {
-                    requestShot("02_manual_sampling.png");
-                    transition(Stage.SHOT_2_CAPTURE);
+                if (stageTicks >= 14) {
+                    requestShot("03_manual_sampling_laser.png");
+                    transition(Stage.SHOT_3_SAMPLING_CAPTURE);
                 }
             }
-            case SHOT_2_CAPTURE -> transition(Stage.WAIT_SEALED);
+            case SHOT_3_SAMPLING_CAPTURE -> transition(Stage.WAIT_SEALED);
             case WAIT_SEALED -> handleWaitSealed(mc);
-            case SHOT_3_PREPARE -> {
+            case SHOT_4_MONO_PREPARE -> {
                 if (stageTicks == 1) {
-                    // Angled close-up (~3.5 blocks from controller) showing armored curtain, cutouts, controller top light & 3-line Jade
+                    setManualStyle(mc, SealDisplayStyle.MONOCHROME);
                     selectHotbarAndView(mc, ItemStack.EMPTY,
-                            new Vec3(manualCtrl.getX() - 1.5, manualCtrl.getY() + 1.6, manualCtrl.getZ() - 2.9),
+                            new Vec3(manualCtrl.getX() - 1.6, manualCtrl.getY() + 1.9, manualCtrl.getZ() - 3.3),
                             Vec3.atCenterOf(manualCtrl));
                 }
-                if (stageTicks >= 35) {
-                    requestShot("03_manual_sealed_jade.png");
-                    transition(Stage.SHOT_3_CAPTURE);
+                if (stageTicks >= 36) {
+                    requestShot("04_style_monochrome.png");
+                    transition(Stage.SHOT_4_MONO_CAPTURE);
                 }
             }
-            case SHOT_3_CAPTURE -> transition(Stage.WAIT_SILENT);
-            case WAIT_SILENT -> handleWaitSilent(mc);
-            case SHOT_4_PREPARE -> {
+            case SHOT_4_MONO_CAPTURE -> transition(Stage.SHOT_5_ARMORED_PREPARE);
+            case SHOT_5_ARMORED_PREPARE -> {
                 if (stageTicks == 1) {
-                    // Aim directly at silentClusterFurnace from ~3.6 blocks away while framing L2/L1/Exempt thermal outlines
+                    setManualStyle(mc, SealDisplayStyle.ARMORED_CTM);
+                    selectHotbarAndView(mc, ItemStack.EMPTY,
+                            new Vec3(manualCtrl.getX() - 1.6, manualCtrl.getY() + 1.8, manualCtrl.getZ() - 3.1),
+                            Vec3.atCenterOf(manualCtrl));
+                }
+                if (stageTicks >= 34) {
+                    requestShot("05_style_armored_ctm.png");
+                    transition(Stage.SHOT_5_ARMORED_CAPTURE);
+                }
+            }
+            case SHOT_5_ARMORED_CAPTURE -> transition(Stage.SHOT_6_BARRIER_PREPARE);
+            case SHOT_6_BARRIER_PREPARE -> {
+                if (stageTicks == 1) {
+                    setManualStyle(mc, SealDisplayStyle.BARRIER_FORCEFIELD);
+                    selectHotbarAndView(mc, ItemStack.EMPTY,
+                            new Vec3(manualCtrl.getX() - 1.6, manualCtrl.getY() + 1.9, manualCtrl.getZ() - 3.3),
+                            Vec3.atCenterOf(manualCtrl));
+                }
+                if (stageTicks >= 34) {
+                    requestShot("06_style_barrier_field.png");
+                    transition(Stage.SHOT_6_BARRIER_CAPTURE);
+                }
+            }
+            case SHOT_6_BARRIER_CAPTURE -> transition(Stage.SHOT_7_GLINT_PREPARE);
+            case SHOT_7_GLINT_PREPARE -> {
+                if (stageTicks == 1) {
+                    setManualStyle(mc, SealDisplayStyle.GLINT_OVERLAY);
+                    selectHotbarAndView(mc, ItemStack.EMPTY,
+                            new Vec3(manualCtrl.getX() - 1.6, manualCtrl.getY() + 1.9, manualCtrl.getZ() - 3.3),
+                            Vec3.atCenterOf(manualCtrl));
+                }
+                if (stageTicks >= 34) {
+                    requestShot("07_style_glint_overlay.png");
+                    transition(Stage.SHOT_7_GLINT_CAPTURE);
+                }
+            }
+            case SHOT_7_GLINT_CAPTURE -> transition(Stage.WAIT_SILENT);
+            case WAIT_SILENT -> handleWaitSilent(mc);
+            case SHOT_8_SILENT_PREPARE -> {
+                if (stageTicks == 1) {
                     selectHotbarAndView(mc, new ItemStack(FFRegistry.SEAL_WRENCH.get()),
                             new Vec3(silentClusterFurnace.getX() + 2.6, silentClusterFurnace.getY() + 1.3,
                                     silentClusterFurnace.getZ() - 3.0),
                             Vec3.atCenterOf(silentClusterFurnace));
                 }
                 if (stageTicks >= 30) {
-                    requestShot("04_silent_auto_wrench.png");
-                    transition(Stage.SHOT_4_CAPTURE);
+                    requestShot("08_silent_auto_wrench.png");
+                    transition(Stage.SHOT_8_SILENT_CAPTURE);
                 }
             }
-            case SHOT_4_CAPTURE -> transition(Stage.SHOT_5_OPEN_GUI);
-            case SHOT_5_OPEN_GUI -> handleShot5OpenGui(mc);
-            case SHOT_5_CAPTURE -> {
+            case SHOT_8_SILENT_CAPTURE -> transition(Stage.SHOT_9_WAKE_GUI_OPEN);
+            case SHOT_9_WAKE_GUI_OPEN -> handleShot9WakeGui(mc);
+            case SHOT_9_WAKE_GUI_CAPTURE -> {
                 mc.gui.setScreen(null);
-                transition(Stage.SHOT_6_OPEN_INV);
+                transition(Stage.SHOT_10_INV_OPEN);
             }
-            case SHOT_6_OPEN_INV -> handleShot6OpenInv(mc);
-            case SHOT_6_CAPTURE -> {
+            case SHOT_10_INV_OPEN -> handleShot10Inv(mc);
+            case SHOT_10_INV_CAPTURE -> {
                 mc.gui.setScreen(null);
                 transition(Stage.WAIT_WRITE);
             }
             case WAIT_WRITE -> {
-                if (capturesCompleted >= 6 || stageTicks >= 80) {
+                if (capturesCompleted >= 10 || stageTicks >= 80) {
                     LOGGER.info("FF_SHOWCASE_OK captured={}", capturesCompleted);
                     stage = Stage.DONE;
                     mc.stop();
@@ -238,6 +297,17 @@ public final class ClientShowcaseHook {
         });
     }
 
+    private static void setManualStyle(Minecraft mc, SealDisplayStyle style) {
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (server != null) {
+            server.execute(() -> {
+                if (server.overworld().getBlockEntity(manualCtrl) instanceof ControllerBlockEntity ctrl) {
+                    ctrl.setDisplayStyle(server.overworld(), style);
+                }
+            });
+        }
+    }
+
     private static void handleWaitMenu(Minecraft mc) {
         if (mc.gui.overlay() != null || mc.gui.screen() == null) {
             return;
@@ -249,9 +319,9 @@ public final class ClientShowcaseHook {
             return;
         }
         transition(Stage.CREATE_WORLD);
-        String worldName = "ff_showcase_" + System.currentTimeMillis();
+        String worldName = "biu_showcase_" + System.currentTimeMillis();
         LevelSettings settings = new LevelSettings(
-                "FF Showcase",
+                "BIU Showcase",
                 GameType.CREATIVE,
                 LevelSettings.DifficultySettings.DEFAULT,
                 true,
@@ -273,13 +343,17 @@ public final class ClientShowcaseHook {
     }
 
     private static void handleSetupScene(Minecraft mc) {
-        if (stageTicks != 1) {
+        if (stageTicks > 1) {
+            if (sceneReady) {
+                transition(Stage.SHOT_1_HERO_PREPARE);
+            }
             return;
         }
         IntegratedServer server = mc.getSingleplayerServer();
         if (server == null) {
             return;
         }
+        sceneReady = false;
         FFConfig.setOverride(FFConfig.Key.PREWARM_TICKS, 30);
         FFConfig.setOverride(FFConfig.Key.WINDOW_TICKS, 100);
         FFConfig.setOverride(FFConfig.Key.MIN_COUNT, 2);
@@ -294,6 +368,7 @@ public final class ClientShowcaseHook {
         FFConfig.setOverride(FFConfig.Key.SILENT_MIN_COUNT, 1);
         FFConfig.setOverride(FFConfig.Key.SILENT_L1_PROBE_TICKS, 5);
         FFConfig.setOverride(FFConfig.Key.POLL_TICKS, 10);
+        FFConfig.setDisplayStyleOverride(SealDisplayStyle.MONOCHROME);
 
         server.execute(() -> {
             ServerLevel overworld = server.overworld();
@@ -304,16 +379,20 @@ public final class ClientShowcaseHook {
             clock.ifPresent(c -> server.clockManager().setTotalTicks(c, 6000L));
 
             int baseY = 4;
+            ChunkPos heroChunk = new ChunkPos(0, 2);
+            BlockPos heroOrigin = new BlockPos(heroChunk.getMinBlockX(), baseY, heroChunk.getMinBlockZ());
+            buildCleanPlatform(overworld, heroOrigin.offset(-6, -1, -8), heroOrigin.offset(85, -1, 18));
+            buildHeroBlocksShowcase(overworld, heroOrigin);
+
             ChunkPos manualChunk = new ChunkPos(2, 2);
             manualOrigin = new BlockPos(manualChunk.getMinBlockX(), baseY, manualChunk.getMinBlockZ());
-            buildCleanPlatform(overworld, manualOrigin.offset(-4, -1, -8), manualOrigin.offset(50, -1, 18));
             buildManualBox(overworld, manualOrigin);
 
             ChunkPos silentChunk = new ChunkPos(4, 2);
             BlockPos silentOrigin = new BlockPos(silentChunk.getMinBlockX(), baseY, silentChunk.getMinBlockZ());
             buildSilentShowcase(overworld, silentOrigin);
+            sceneReady = true;
         });
-        transition(Stage.SHOT_1_PREPARE);
     }
 
     private static void buildCleanPlatform(ServerLevel level, BlockPos min, BlockPos max) {
@@ -327,13 +406,25 @@ public final class ClientShowcaseHook {
         }
     }
 
+    private static void buildHeroBlocksShowcase(ServerLevel level, BlockPos o) {
+        // Neat sunlit 3-block pedestal display showing SVG-designed 3D Controller, Input Port, and Output Port
+        heroCenter = o.offset(6, 1, 6);
+        for (int dx = 3; dx <= 9; dx++) {
+            level.setBlock(o.offset(dx, 0, 6), Blocks.SMOOTH_STONE_SLAB.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        level.setBlock(o.offset(4, 1, 6), FFRegistry.INPUT_PORT.get().defaultBlockState()
+                .setValue(PortBlock.FACING, Direction.NORTH), Block.UPDATE_CLIENTS);
+        level.setBlock(heroCenter, FFRegistry.CONTROLLER.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(o.offset(8, 1, 6), FFRegistry.OUTPUT_PORT.get().defaultBlockState()
+                .setValue(PortBlock.FACING, Direction.NORTH), Block.UPDATE_CLIENTS);
+    }
+
     private static void buildManualBox(ServerLevel level, BlockPos o) {
-        // Placed at x=4..9, y=0..2, z=4..6 inside chunk (2,2) so player at (2, 4.4, 0.8) is STILL inside chunk (2,2)
+        // Placed at x=4..9, y=0..2, z=4..6 inside chunk (2,2) so player at (2, 4.4, 0.8) stays inside chunk (2,2)
         manualCtrl = o.offset(6, 1, 4);
         manualInPort = o.offset(4, 2, 4);
         manualOutPort = o.offset(9, 0, 4);
 
-        // 2 Blast Furnaces at (6,1,5) & (7,1,5) -> 2 ingots every 100 ticks
         for (int x = 6; x <= 7; x++) {
             BlockPos fPos = o.offset(x, 1, 5);
             level.setBlock(fPos, Blocks.BLAST_FURNACE.defaultBlockState()
@@ -348,7 +439,6 @@ public final class ClientShowcaseHook {
                     .setValue(BlockStateProperties.FACING_HOPPER, Direction.EAST), Block.UPDATE_CLIENTS);
         }
 
-        // Feed hoppers from input_port(4,2,4) -> east(5,2,4) -> south(5,2,5) -> east(6,2,5)->(7,2,5)
         level.setBlock(o.offset(5, 2, 4), Blocks.HOPPER.defaultBlockState()
                 .setValue(BlockStateProperties.FACING_HOPPER, Direction.SOUTH), Block.UPDATE_CLIENTS);
         level.setBlock(o.offset(5, 2, 5), Blocks.HOPPER.defaultBlockState()
@@ -356,13 +446,11 @@ public final class ClientShowcaseHook {
         level.setBlock(o.offset(6, 2, 5), Blocks.HOPPER.defaultBlockState()
                 .setValue(BlockStateProperties.FACING_HOPPER, Direction.EAST), Block.UPDATE_CLIENTS);
 
-        // Collector hoppers from (7,0,5) -> east(8,0,5) -> east(9,0,5) -> north(9,0,4 output_port)
         level.setBlock(o.offset(8, 0, 5), Blocks.HOPPER.defaultBlockState()
                 .setValue(BlockStateProperties.FACING_HOPPER, Direction.EAST), Block.UPDATE_CLIENTS);
         level.setBlock(o.offset(9, 0, 5), Blocks.HOPPER.defaultBlockState()
                 .setValue(BlockStateProperties.FACING_HOPPER, Direction.NORTH), Block.UPDATE_CLIENTS);
 
-        // Ports & controller on z=4 north face
         level.setBlock(manualInPort, FFRegistry.INPUT_PORT.get().defaultBlockState()
                 .setValue(PortBlock.FACING, Direction.EAST), Block.UPDATE_CLIENTS);
         level.setBlock(manualOutPort, FFRegistry.OUTPUT_PORT.get().defaultBlockState()
@@ -376,7 +464,6 @@ public final class ClientShowcaseHook {
             }
         }
 
-        // External chest feeding input_port from west(3,2,4)
         level.setBlock(o.offset(3, 2, 4), Blocks.HOPPER.defaultBlockState()
                 .setValue(BlockStateProperties.FACING_HOPPER, Direction.EAST), Block.UPDATE_CLIENTS);
         level.setBlock(o.offset(3, 3, 4), Blocks.CHEST.defaultBlockState(), Block.UPDATE_CLIENTS);
@@ -385,14 +472,12 @@ public final class ClientShowcaseHook {
                 c.setItem(i, new ItemStack(Items.RAW_IRON, 64));
             }
         }
-        // External chest pulling east out of output_port(10,0,4) -> chest(11,0,4)
         level.setBlock(o.offset(10, 0, 4), Blocks.HOPPER.defaultBlockState()
                 .setValue(BlockStateProperties.FACING_HOPPER, Direction.EAST), Block.UPDATE_CLIENTS);
         level.setBlock(o.offset(11, 0, 4), Blocks.CHEST.defaultBlockState(), Block.UPDATE_CLIENTS);
     }
 
     private static void buildSilentShowcase(ServerLevel level, BlockPos o) {
-        // Compact horizontal layout so L2-B, L2-A, L1, and Exempt are all visible in one frame!
         silentClusterFurnace = o.offset(3, 1, 4);
         level.setBlock(o.offset(3, 3, 4), Blocks.CHEST.defaultBlockState(), Block.UPDATE_CLIENTS);
         level.setBlock(o.offset(3, 2, 4), Blocks.HOPPER.defaultBlockState()
@@ -417,7 +502,6 @@ public final class ClientShowcaseHook {
             fc.setItem(1, new ItemStack(Items.COAL, 64));
         }
 
-        // 2) L2-A standalone active furnace (green) at (6,0,4)
         silentSingleFurnace = o.offset(6, 0, 4);
         level.setBlock(silentSingleFurnace, Blocks.FURNACE.defaultBlockState()
                 .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH), Block.UPDATE_CLIENTS);
@@ -426,14 +510,12 @@ public final class ClientShowcaseHook {
             sf.setItem(1, new ItemStack(Items.COAL, 32));
         }
 
-        // 3) L1 idle sleeping smoker + hopper (blue) at (7,0,4) & (8,0,4)
         silentIdleFurnace = o.offset(7, 0, 4);
         level.setBlock(silentIdleFurnace, Blocks.SMOKER.defaultBlockState()
                 .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH), Block.UPDATE_CLIENTS);
         level.setBlock(o.offset(8, 0, 4), Blocks.HOPPER.defaultBlockState()
                 .setValue(BlockStateProperties.FACING_HOPPER, Direction.DOWN), Block.UPDATE_CLIENTS);
 
-        // 4) Wrench-exempt furnace (gold/amber) at (9,0,4)
         silentExemptFurnace = o.offset(9, 0, 4);
         level.setBlock(silentExemptFurnace, Blocks.FURNACE.defaultBlockState()
                 .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH), Block.UPDATE_CLIENTS);
@@ -463,7 +545,7 @@ public final class ClientShowcaseHook {
         }
         Optional<SealBox> box = FFServices.query().boxByController(server.overworld(), manualCtrl);
         if (box.isPresent() && box.get().state() == SealState.SAMPLING && box.get().samplingProgressPermille() >= 450) {
-            transition(Stage.SHOT_2_PREPARE);
+            transition(Stage.SHOT_3_SAMPLING_PREPARE);
         }
     }
 
@@ -474,7 +556,7 @@ public final class ClientShowcaseHook {
         }
         Optional<SealBox> box = FFServices.query().boxByController(server.overworld(), manualCtrl);
         if (box.isPresent() && box.get().state() == SealState.SEALED) {
-            transition(Stage.SHOT_3_PREPARE);
+            transition(Stage.SHOT_4_MONO_PREPARE);
         }
     }
 
@@ -493,11 +575,11 @@ public final class ClientShowcaseHook {
         boolean singleReady = FFServices.silent().isSilentFrozen(server.overworld(), silentSingleFurnace);
         boolean idleReady = FFServices.silent().isSilentFrozen(server.overworld(), silentIdleFurnace);
         if ((clusterReady && singleReady && idleReady) || stageTicks >= 320) {
-            transition(Stage.SHOT_4_PREPARE);
+            transition(Stage.SHOT_8_SILENT_PREPARE);
         }
     }
 
-    private static void handleShot5OpenGui(Minecraft mc) {
+    private static void handleShot9WakeGui(Minecraft mc) {
         if (stageTicks == 1) {
             selectHotbarAndView(mc, ItemStack.EMPTY,
                     new Vec3(silentSingleFurnace.getX() + 0.5, silentSingleFurnace.getY() + 0.8,
@@ -508,12 +590,12 @@ public final class ClientShowcaseHook {
                     silentSingleFurnace, false);
             mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
         } else if (mc.gui.screen() instanceof AbstractFurnaceScreen<?> && stageTicks >= 24) {
-            requestShot("05_silent_wake_gui.png");
-            transition(Stage.SHOT_5_CAPTURE);
+            requestShot("09_silent_wake_gui.png");
+            transition(Stage.SHOT_9_WAKE_GUI_CAPTURE);
         }
     }
 
-    private static void handleShot6OpenInv(Minecraft mc) {
+    private static void handleShot10Inv(Minecraft mc) {
         if (stageTicks == 1 && mc.player != null) {
             lockedEyePos = null;
             lockedLookTarget = null;
@@ -523,7 +605,6 @@ public final class ClientShowcaseHook {
             mc.player.getInventory().setItem(3, new ItemStack(FFRegistry.SEAL_WRENCH.get()));
             mc.gui.setScreen(new InventoryScreen(mc.player));
         } else if (mc.gui.screen() instanceof CreativeModeInventoryScreen creative) {
-            // Move real mouse cursor over hotbar slot 3 (seal_wrench) inside CreativeModeInventoryScreen
             Window win = mc.getWindow();
             double guiX = creative.getLeftPos() + 9 + 3 * 18 + 8;
             double guiY = creative.getTopPos() + 112 + 8;
@@ -531,8 +612,8 @@ public final class ClientShowcaseHook {
             double rawY = guiY * win.getScreenHeight() / Math.max(1, win.getGuiScaledHeight());
             mc.mouseHandler.onMove(win.handle(), rawX, rawY, 0.0, 0.0);
             if (stageTicks >= 16) {
-                requestShot("06_items_tooltip.png");
-                transition(Stage.SHOT_6_CAPTURE);
+                requestShot("10_items_tooltip.png");
+                transition(Stage.SHOT_10_INV_CAPTURE);
             }
         }
     }

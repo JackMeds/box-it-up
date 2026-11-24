@@ -17,6 +17,8 @@ public final class FFLang {
     public static final String STATE_PREFIX = "freezefactory.state.";
     /** + lower-case reason name, see {@link RejectReason#translationKey()}. */
     public static final String REJECT_PREFIX = "freezefactory.reject.";
+    /** + {@link SealDisplayStyle#getSerializedName()}, see {@link SealDisplayStyle#translationKey()}. */
+    public static final String STYLE_PREFIX = "freezefactory.style.";
 
     // Jade (§2.7) — line 1 status
     /** args: percent (0..100). */
@@ -81,6 +83,8 @@ public final class FFLang {
     /** args: clusterSize. */
     public static final String WRENCH_DIAG_SILENT_L2 = "freezefactory.wrench.diag_silent_l2";
     public static final String WRENCH_DIAG_NATIVE = "freezefactory.wrench.diag_native";
+    /** args: display style name component. */
+    public static final String WRENCH_STYLE_CHANGED = "freezefactory.wrench.style_changed";
 
     public static final String JADE_SILENT_L1 = "freezefactory.jade.silent.l1";
     /** args: clusterSize. */
@@ -91,6 +95,8 @@ public final class FFLang {
     public static final String CMD_SILENT_STATUS = "freezefactory.command.silent.status";
     /** args: wokenCount. */
     public static final String CMD_SILENT_WAKEALL = "freezefactory.command.silent.wakeall";
+    /** args: style component, updated box count. */
+    public static final String CMD_STYLE_APPLIED = "freezefactory.command.style.applied";
 
     public static final String TOOLTIP_CONTROLLER_1 = "tooltip.freezefactory.controller.1";
     public static final String TOOLTIP_CONTROLLER_2 = "tooltip.freezefactory.controller.2";
@@ -101,6 +107,7 @@ public final class FFLang {
     public static final String TOOLTIP_WRENCH_1 = "tooltip.freezefactory.seal_wrench.1";
     public static final String TOOLTIP_WRENCH_2 = "tooltip.freezefactory.seal_wrench.2";
     public static final String TOOLTIP_WRENCH_3 = "tooltip.freezefactory.seal_wrench.3";
+    public static final String TOOLTIP_WRENCH_4 = "tooltip.freezefactory.seal_wrench.4";
 
     private FFLang() {
     }

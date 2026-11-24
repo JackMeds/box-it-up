@@ -2,13 +2,16 @@ package dev.jackmeds.freezefactory.core;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import dev.jackmeds.freezefactory.api.ChunkSealData;
+import dev.jackmeds.freezefactory.api.FFConfig;
 import dev.jackmeds.freezefactory.api.FFLang;
 import dev.jackmeds.freezefactory.api.FFServices;
 import dev.jackmeds.freezefactory.api.SealBox;
 import dev.jackmeds.freezefactory.api.SealControl;
 import dev.jackmeds.freezefactory.api.SealDataAccess;
+import dev.jackmeds.freezefactory.api.SealDisplayStyle;
 import dev.jackmeds.freezefactory.api.SealState;
 import dev.jackmeds.freezefactory.api.SilentQuery;
 import dev.jackmeds.freezefactory.profiling.PortBlock;
@@ -52,7 +55,17 @@ public final class FFCommands {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal(FFLang.MODID)
+        dispatcher.register(buildCommandRoot(FFLang.MODID));
+        dispatcher.register(buildCommandRoot("biu"));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> buildCommandRoot(String name) {
+        LiteralArgumentBuilder<CommandSourceStack> styleNode = Commands.literal("style");
+        for (SealDisplayStyle style : SealDisplayStyle.values()) {
+            styleNode.then(Commands.literal(style.getSerializedName())
+                    .executes(ctx -> setStyle(ctx, style)));
+        }
+        return Commands.literal(name)
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("bench")
                         .then(Commands.argument("n", IntegerArgumentType.integer(1, 64))
@@ -61,7 +74,8 @@ public final class FFCommands {
                         .executes(FFCommands::unsealAll))
                 .then(Commands.literal("silent")
                         .then(Commands.literal("status").executes(FFCommands::silentStatus))
-                        .then(Commands.literal("wakeall").executes(FFCommands::silentWakeAll))));
+                        .then(Commands.literal("wakeall").executes(FFCommands::silentWakeAll)))
+                .then(styleNode);
     }
 
     // ------------------------------------------------------------------ bench
@@ -116,7 +130,7 @@ public final class FFCommands {
      * </ul>
      * Returns the number of block entities placed inside the box.
      */
-    static int buildBenchBox(ServerLevel level, ChunkPos chunk, int baseY) {
+    public static int buildBenchBox(ServerLevel level, ChunkPos chunk, int baseY) {
         Bench b = new Bench(level, chunk.getMinBlockX(), baseY, chunk.getMinBlockZ());
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
@@ -305,5 +319,37 @@ public final class FFCommands {
         final int total = woken;
         source.sendSuccess(() -> Component.translatable(FFLang.CMD_SILENT_WAKEALL, total), true);
         return total;
+    }
+
+    // ------------------------------------------------------------------ display style (CR-4)
+
+    private static int setStyle(CommandContext<CommandSourceStack> context, SealDisplayStyle style) {
+        CommandSourceStack source = context.getSource();
+        FFConfig.setDisplayStyleOverride(style);
+        int updated = 0;
+        for (ServerLevel level : source.getServer().getAllLevels()) {
+            List<BlockPos> controllers = new ArrayList<>();
+            level.getChunkSource().chunkMap.forEachReadyToSendChunk(chunk -> {
+                for (SealBox box : SealDataAccess.get(chunk).boxes()) {
+                    if (box.displayStyle() != style) {
+                        controllers.add(box.controllerPos());
+                    }
+                }
+            });
+            for (BlockPos pos : controllers) {
+                if (level.getBlockEntity(pos) instanceof ControllerBlockEntity ctrl) {
+                    ctrl.setDisplayStyle(level, style);
+                    updated++;
+                } else {
+                    SealDataAccess.boxByController(level, pos)
+                            .ifPresent(b -> SealDataAccess.upsert(level, b.withDisplayStyle(style)));
+                    updated++;
+                }
+            }
+        }
+        final int total = updated;
+        source.sendSuccess(() -> Component.translatable(FFLang.CMD_STYLE_APPLIED,
+                Component.translatable(style.translationKey()), total), true);
+        return Math.max(1, total);
     }
 }

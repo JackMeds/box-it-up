@@ -27,7 +27,7 @@ set_opt "onboardAccessibility" "false"
 set_opt "tutorialStep" "none"
 set_opt "fov" "70"
 set_opt "bobView" "false"
-set_opt "lang" "zh_cn"
+set_opt "lang" "en_us"
 set_opt "guiScale" "3"
 set_opt "renderDistance" "8"
 set_opt "pauseOnLostFocus" "false"
@@ -36,7 +36,7 @@ export FF_SHOWCASE=1
 export FF_SHOWCASE_DIR="$OUT_DIR"
 LOG="$REPO_ROOT/build/showcase/client.log"
 
-setsid timeout 240s xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" \
+setsid timeout 300s xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" \
   ./gradlew runClient -Dfreezefactory.showcase=true --no-daemon </dev/null >"$LOG" 2>&1
 rc=$?
 

@@ -9,10 +9,12 @@ import dev.jackmeds.freezefactory.api.SamplingStepResult;
 import dev.jackmeds.freezefactory.api.SealBox;
 import dev.jackmeds.freezefactory.api.SealControl;
 import dev.jackmeds.freezefactory.api.SealDataAccess;
+import dev.jackmeds.freezefactory.api.SealDisplayStyle;
 import dev.jackmeds.freezefactory.api.SealState;
 import dev.jackmeds.freezefactory.api.SilentMode;
 import dev.jackmeds.freezefactory.api.SilentNodeInfo;
 import dev.jackmeds.freezefactory.api.SilentQuery;
+import dev.jackmeds.freezefactory.core.ControllerBlockEntity;
 import dev.jackmeds.freezefactory.profiling.PortBlock;
 import dev.jackmeds.freezefactory.registry.FFRegistry;
 import java.util.Optional;
@@ -361,5 +363,55 @@ public final class SilentAndPolishGameTests {
                     FFServices.silent().wakeAt(level, idleFurnace, false);
                 })
                 .thenSucceed();
+    }
+
+    /** 8) CR-4: SealDisplayStyle round-trips in SealBox, cycles via controller/wrench, and responds to /biu style. */
+    public static void displayStyleCycleAndBiuCommand(GameTestHelper helper) {
+        SingleChunkArena arena = SingleChunkArena.prepare(helper);
+        ServerLevel level = arena.level();
+        SealControl control = FFServices.control().orElseThrow();
+        FFConfig.useTestDefaults();
+
+        BlockPos ctrlPos = arena.pos(2, 1, 2);
+        BlockPos inPos = arena.pos(2, 3, 2);
+        BlockPos outPos = arena.pos(6, 1, 6);
+        arena.setBlock(ctrlPos, FFRegistry.CONTROLLER.get());
+        arena.placePort(inPos, true, Direction.EAST);
+        arena.placePort(outPos, false, Direction.WEST);
+
+        SealBox box = SealBox.fromThreePoints(ctrlPos, inPos, outPos);
+        helper.assertTrue(box.displayStyle() == SealDisplayStyle.MONOCHROME,
+                "Default SealDisplayStyle must be MONOCHROME");
+        control.isolate(level, box);
+
+        try {
+            ControllerBlockEntity ctrl = (ControllerBlockEntity) level.getBlockEntity(ctrlPos);
+            helper.assertTrue(ctrl != null, "ControllerBlockEntity must exist");
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+
+            SealDisplayStyle next = ctrl.cycleDisplayStyle(level, player);
+            helper.assertTrue(next == SealDisplayStyle.ARMORED_CTM,
+                    "Cycling from MONOCHROME must advance to ARMORED_CTM, got " + next);
+            SealBox afterCycle = SealDataAccess.boxByController(level, ctrlPos).orElseThrow();
+            helper.assertTrue(afterCycle.displayStyle() == SealDisplayStyle.ARMORED_CTM,
+                    "Box chunk attachment must store updated ARMORED_CTM style");
+
+            // Dispatch /biu style barrier alias command
+            level.getServer().getCommands().performPrefixedCommand(
+                    level.getServer().createCommandSourceStack(),
+                    "biu style barrier");
+            SealBox afterCmd = SealDataAccess.boxByController(level, ctrlPos).orElseThrow();
+            helper.assertTrue(afterCmd.displayStyle() == SealDisplayStyle.BARRIER_FORCEFIELD,
+                    "/biu style barrier must update active box to BARRIER_FORCEFIELD, got " + afterCmd.displayStyle());
+
+            level.getServer().getCommands().performPrefixedCommand(
+                    level.getServer().createCommandSourceStack(),
+                    "biu silent status");
+            helper.succeed();
+        } finally {
+            control.deisolate(level, ctrlPos);
+            SealDataAccess.remove(level, ctrlPos);
+            FFConfig.useTestDefaults();
+        }
     }
 }

@@ -1,0 +1,30 @@
+name: Mod Compatibility Report
+description: Report an interaction issue with a third-party Minecraft 26.3 mod (pipes, machines, storage, shaders).
+title: "[Compat]: "
+labels: ["compat", "triage"]
+body:
+  - type: input
+    id: third_party_mod
+    attributes:
+      label: Third-Party Mod Name & Version
+      placeholder: e.g. Mekanism / AE2 / Powah / Sodium (version)
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Issue Type
+      options:
+        - Boundary leak or capability isolation bypass
+        - Pipe/hopper extraction mismatch on sealed or silent machine
+        - Rendering / Shader compatibility (e.g., Monochrome / Barrier / Glint / CTM)
+        - Silent L1/L2 waking unexpectedly or failing to virtualize
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Factory Setup & Observed Behavior
+      description: Describe which blocks are inside vs. outside the box and whether silent or manual mode was active.
+    validations:
+      required: true

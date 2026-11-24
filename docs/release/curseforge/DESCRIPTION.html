@@ -1,0 +1,91 @@
+<p><em>[Upload banner_1920x600.png via the CurseForge Images tab or replace this placeholder with the uploaded banner image URL.]</em></p>
+
+<h1>Box It Up (BIU)</h1>
+<p><strong>Zero-Config Silent Optimization &amp; Transactional Factory Freezing for Minecraft 26.3 (NeoForge)</strong></p>
+<p><em>Internal technical mod ID remains <code>freezefactory</code> for full save and addon backwards compatibility.</em></p>
+
+<hr />
+
+<h2>Two Complementary Optimization Modes</h2>
+
+<h3>1. Zero-Config Silent Auto-Takeover (Enabled by Default)</h3>
+<ul>
+  <li><strong>L1 — Idle &amp; Full Sleep</strong>: Idle or output-blocked hoppers, furnaces, smokers, blast furnaces, and containers automatically enter cold-path sleep. Dropping items, changing neighbors, breaking blocks, pistons, or redstone wake them instantly.</li>
+  <li><strong>L2 — Single &amp; Small Cluster Virtualization</strong>: Steadily smelting furnaces and compact chains (2–16 connected blocks) with external chests switch to background virtual simulation with <strong>zero obstructing walls</strong>.</li>
+  <li><strong>Same-Tick Lossless Wake-on-Touch</strong>: Open any silent machine's GUI or right-click it to catch up exact burn/cook progress and restore native vanilla ticking on the same tick.</li>
+</ul>
+
+<h3>2. Manual Seal Boxes (Up to 16&times;16&times;16 per Chunk)</h3>
+<ol>
+  <li>Place one <strong>Proxy Input Port</strong>, one <strong>Proxy Output Port</strong>, and one <strong>Box Controller</strong> inside a single chunk around your production line.</li>
+  <li>Point both ports' inner conduits into the factory and remove external hopper/pipe/comparator leaks on non-port faces.</li>
+  <li>Right-click the <strong>Box Controller</strong> (or pulse it with redstone) to run <strong>Audit &rarr; Prewarm &rarr; Dual-Window Conservation Sampling &rarr; Sealed</strong>.</li>
+  <li>While sealed, interior block entities sleep cleanly and exact measured rates transfer via atomic <code>Transaction.openRoot()</code> commits with cumulative target rounding (<code>floor(rate &times; elapsed) &minus; moved</code>).</li>
+</ol>
+
+<hr />
+
+<h2>6 Selectable Seal Display Styles</h2>
+<p><em>[Upload 04_style_monochrome.png, 05_style_armored_ctm.png, 06_style_barrier_field.png, and 07_style_glint_overlay.png via CurseForge Images and link them in the gallery.]</em></p>
+<ul>
+  <li><strong>Time-Freeze Grayscale</strong> <em>(Default)</em>: Desaturates frozen machines into crisp silver-gray stasis with subtle glowing corners and zero obstructing walls.</li>
+  <li><strong>Connected Armored Shell (CTM)</strong>: Multi-tile 4&times;4 alloy armor casing with interior chunk culling for maximum client FPS.</li>
+  <li><strong>Energy Barrier Field</strong>: Animated scrolling cyan forcefield lattice around visible frozen machines.</li>
+  <li><strong>Enchantment Glint Field</strong>: Animated enchanted shimmer field across the sealed factory perimeter.</li>
+  <li><strong>Frosted Crystal Casing</strong>: Translucent connected frosted glass shell.</li>
+  <li><strong>Minimal Corner Brackets</strong>: Lightweight glowing corner wireframes.</li>
+</ul>
+<p>Cycle styles per controller by <strong>Sneak-Right-Clicking</strong> with the <strong>Seal Diagnostic Wrench</strong> or globally via <code>/biu style &lt;mode&gt;</code>.</p>
+
+<hr />
+
+<h2>Measured Server MSPT Scaling Benchmark (-66.4% MSPT)</h2>
+<p><em>[Upload performance_comparison.png in CurseForge Images.]</em></p>
+<p>Measured headlessly on Minecraft 26.3 / NeoForge 26.3.0.103 (Java 25.0.5, Intel Core i9-9900 @ 3.10 GHz) across 1 to 36 standard 24-furnace factories (171 to 6,156 factory block entities):</p>
+<table>
+  <thead>
+    <tr>
+      <th>Factories</th>
+      <th>Factory BEs</th>
+      <th>Frozen BEs</th>
+      <th>Vanilla Avg MSPT</th>
+      <th>BIU Sealed Avg MSPT</th>
+      <th>MSPT Reduction</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>1</td><td>171</td><td>168</td><td>0.600 ms</td><td>0.308 ms</td><td><strong>-48.6%</strong></td></tr>
+    <tr><td>4</td><td>684</td><td>672</td><td>0.762 ms</td><td>0.397 ms</td><td><strong>-47.8%</strong></td></tr>
+    <tr><td>8</td><td>1,368</td><td>1,344</td><td>1.342 ms</td><td>0.511 ms</td><td><strong>-61.9%</strong></td></tr>
+    <tr><td>16</td><td>2,736</td><td>2,688</td><td>1.726 ms</td><td>0.540 ms</td><td><strong>-68.7%</strong></td></tr>
+    <tr><td>24</td><td>4,104</td><td>4,032</td><td>2.307 ms</td><td>0.741 ms</td><td><strong>-67.9%</strong></td></tr>
+    <tr><td>36</td><td>6,156</td><td>6,048</td><td>2.948 ms</td><td>0.990 ms</td><td><strong>-66.4% (3.0x faster)</strong></td></tr>
+  </tbody>
+</table>
+
+<hr />
+
+<h2>Crafting Recipes &amp; Diagnostic Wrench</h2>
+<table>
+  <thead>
+    <tr><th>Item / Block</th><th>ID</th><th>Survival Crafting Recipe</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Box Controller</strong></td><td><code>freezefactory:controller</code></td><td>5&times; Iron Ingot, 1&times; Comparator, 2&times; Redstone, 1&times; Block of Copper</td></tr>
+    <tr><td><strong>Proxy Input Port</strong></td><td><code>freezefactory:input_port</code></td><td>2&times; Iron Ingot, 1&times; Hopper, 1&times; Copper Ingot, 1&times; Redstone</td></tr>
+    <tr><td><strong>Proxy Output Port</strong></td><td><code>freezefactory:output_port</code></td><td>2&times; Iron Ingot, 1&times; Hopper, 1&times; Copper Ingot, 1&times; Redstone</td></tr>
+    <tr><td><strong>Seal Diagnostic Wrench</strong></td><td><code>freezefactory:seal_wrench</code></td><td>2&times; Iron Ingot, 2&times; Copper Ingot, 1&times; Redstone</td></tr>
+  </tbody>
+</table>
+
+<hr />
+
+<h2>Commands &amp; Mod Compatibility</h2>
+<ul>
+  <li><code>/biu bench &lt;1-64&gt;</code> &mdash; Spawn standard 24-furnace benchmark boxes to test TPS locally.</li>
+  <li><code>/biu style &lt;monochrome|armored|barrier|glint|frost|minimal&gt;</code> &mdash; Switch seal display styles.</li>
+  <li><code>/biu silent status</code> / <code>/biu silent wakeall</code> / <code>/biu unsealall</code> &mdash; Admin status and emergency controls.</li>
+  <li>Optional <strong>Jade</strong> integration + tested with <strong>28 NeoForge 26.3 tech, pipe, storage, and logistics mods</strong> (including Powah, Mekanism, AE2, Ender IO, Pipez, XNet, Integrated Tunnels, Sophisticated Storage, Storage Drawers, Easy Villagers, CC: Tweaked, RFtools, Entangled, Tesseract).</li>
+</ul>
+
+<p>Licensed under the <strong>MIT License</strong>.</p>

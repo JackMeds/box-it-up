@@ -1,14 +1,19 @@
 modLoader="javafml"
 loaderVersion="[1,)"
-license="All Rights Reserved"
+license="MIT"
+issueTrackerURL="https://github.com/jackmeds/box-it-up/issues"
 
 [[mods]]
 modId="freezefactory"
 version="0.1.0"
-displayName="Freeze Factory"
+displayName="Box It Up (BIU)"
+displayURL="https://github.com/jackmeds/box-it-up"
+logoFile="icon.png"
 authors="jackmeds"
 description='''
-Freeze a stable single-chunk production line into a transactional black box.
+Box It Up (BIU) optimizes factory TPS/MSPT on Minecraft 26.3 NeoForge with two complementary modes:
+1) Zero-config silent auto-takeover for idle and steady-running machines (instant lossless wake on touch);
+2) Manual single-chunk factory sealing behind 6 selectable display styles (Time-Freeze Monochrome, Connected Armored Shell, Energy Barrier, Enchantment Glint, Frosted Crystal, or Minimal) backed by exact dual-window sampling and cumulative black-box execution.
 '''
 
 [[mixins]]

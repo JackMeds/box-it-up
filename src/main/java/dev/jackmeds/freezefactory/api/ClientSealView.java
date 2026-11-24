@@ -117,10 +117,30 @@ public final class ClientSealView {
         return boxAt(currentDimension, pos);
     }
 
-    /** §2.6.1: box is SEALED and {@code pos} is strictly interior (shell, controller and ports stay visible). */
+    /**
+     * §2.6.1 / CR-4: determines whether {@code pos} should be hidden from vanilla colored chunk meshing when the box
+     * is SEALED.
+     * <ul>
+     *   <li>{@link SealDisplayStyle#MONOCHROME}: hides all protected members so {@code CurtainRenderer} draws crisp
+     *       grayscale geometry without z-fighting.</li>
+     *   <li>{@link SealDisplayStyle#ARMORED_CTM}: hides strictly interior blocks behind the opaque shell for maximum FPS.</li>
+     *   <li>Translucent/minimal styles keep vanilla static meshes visible underneath the effect layer.</li>
+     * </ul>
+     */
     public static boolean shouldCullInterior(ResourceKey<Level> dimension, BlockPos pos) {
         Optional<SealBox> b = boxAt(dimension, pos);
-        return b.isPresent() && b.get().state().isFrozen() && b.get().isInterior(pos);
+        if (b.isEmpty() || !b.get().state().isFrozen()) {
+            return false;
+        }
+        SealBox box = b.get();
+        SealDisplayStyle style = box.displayStyle();
+        if (style.cullsProtectedBlocks()) {
+            return box.isProtectedMember(pos);
+        }
+        if (style.cullsInteriorOnly()) {
+            return box.isInterior(pos);
+        }
+        return false;
     }
 
     public static boolean shouldCullInterior(BlockPos pos) {

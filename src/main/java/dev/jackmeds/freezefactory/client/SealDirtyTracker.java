@@ -50,6 +50,6 @@ public final class SealDirtyTracker implements ClientSealView.Listener {
     private static boolean sameCulledShape(SealBox a, SealBox b) {
         return b.state().isFrozen() && a.minPos().equals(b.minPos()) && a.maxPos().equals(b.maxPos())
                 && a.controllerPos().equals(b.controllerPos()) && a.inputPortPos().equals(b.inputPortPos())
-                && a.outputPortPos().equals(b.outputPortPos());
+                && a.outputPortPos().equals(b.outputPortPos()) && a.displayStyle() == b.displayStyle();
     }
 }

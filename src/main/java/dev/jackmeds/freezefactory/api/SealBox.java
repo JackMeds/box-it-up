@@ -51,7 +51,8 @@ public record SealBox(
         Optional<Recipe> activeRecipe,
         int sleepingBlockEntityCount,
         int samplingProgressPermille,
-        List<SavedScheduledTick> savedTicks) {
+        List<SavedScheduledTick> savedTicks,
+        SealDisplayStyle displayStyle) {
 
     /** Maximum box edge length in blocks (PLAN §2.1.2). */
     public static final int MAX_EDGE = 16;
@@ -67,7 +68,8 @@ public record SealBox(
             Recipe.CODEC.optionalFieldOf("recipe").forGetter(SealBox::activeRecipe),
             Codec.INT.optionalFieldOf("sleeping", 0).forGetter(SealBox::sleepingBlockEntityCount),
             Codec.INT.optionalFieldOf("progress", 0).forGetter(SealBox::samplingProgressPermille),
-            SavedScheduledTick.CODEC.listOf().optionalFieldOf("saved_ticks", List.of()).forGetter(SealBox::savedTicks)
+            SavedScheduledTick.CODEC.listOf().optionalFieldOf("saved_ticks", List.of()).forGetter(SealBox::savedTicks),
+            SealDisplayStyle.CODEC.optionalFieldOf("display_style", SealDisplayStyle.MONOCHROME).forGetter(SealBox::displayStyle)
     ).apply(i, SealBox::new));
     public static final Codec<SealBox> CODEC = MAP_CODEC.codec();
     public static final StreamCodec<RegistryFriendlyByteBuf, SealBox> STREAM_CODEC = StreamCodec.composite(
@@ -82,7 +84,24 @@ public record SealBox(
             ByteBufCodecs.VAR_INT, SealBox::sleepingBlockEntityCount,
             ByteBufCodecs.VAR_INT, SealBox::samplingProgressPermille,
             SavedScheduledTick.STREAM_CODEC.apply(ByteBufCodecs.list()), SealBox::savedTicks,
+            SealDisplayStyle.STREAM_CODEC, SealBox::displayStyle,
             SealBox::new);
+
+    public SealBox(
+            BlockPos minPos,
+            BlockPos maxPos,
+            BlockPos controllerPos,
+            BlockPos inputPortPos,
+            BlockPos outputPortPos,
+            SealState state,
+            Optional<RejectDiagnostic> rejectDiagnostic,
+            Optional<Recipe> activeRecipe,
+            int sleepingBlockEntityCount,
+            int samplingProgressPermille,
+            List<SavedScheduledTick> savedTicks) {
+        this(minPos, maxPos, controllerPos, inputPortPos, outputPortPos, state, rejectDiagnostic, activeRecipe,
+                sleepingBlockEntityCount, samplingProgressPermille, savedTicks, SealDisplayStyle.MONOCHROME);
+    }
 
     public SealBox {
         Objects.requireNonNull(minPos, "minPos");
@@ -102,6 +121,7 @@ public record SealBox(
         sleepingBlockEntityCount = Math.max(0, sleepingBlockEntityCount);
         samplingProgressPermille = Math.clamp(samplingProgressPermille, 0, 1000);
         savedTicks = savedTicks == null ? List.of() : List.copyOf(savedTicks);
+        displayStyle = displayStyle == null ? SealDisplayStyle.MONOCHROME : displayStyle;
     }
 
     /**
@@ -116,7 +136,8 @@ public record SealBox(
         int maxY = Math.max(controller.getY(), Math.max(inputPort.getY(), outputPort.getY()));
         int maxZ = Math.max(controller.getZ(), Math.max(inputPort.getZ(), outputPort.getZ()));
         return new SealBox(new BlockPos(minX, minY, minZ), new BlockPos(maxX, maxY, maxZ), controller, inputPort,
-                outputPort, SealState.INACTIVE, Optional.empty(), Optional.empty(), 0, 0, List.of());
+                outputPort, SealState.INACTIVE, Optional.empty(), Optional.empty(), 0, 0, List.of(),
+                FFConfig.defaultDisplayStyle());
     }
 
     // ---------------------------------------------------------------- geometry
@@ -207,23 +228,23 @@ public record SealBox(
 
     public SealBox withState(SealState newState) {
         return new SealBox(minPos, maxPos, controllerPos, inputPortPos, outputPortPos, newState, rejectDiagnostic,
-                activeRecipe, sleepingBlockEntityCount, samplingProgressPermille, savedTicks);
+                activeRecipe, sleepingBlockEntityCount, samplingProgressPermille, savedTicks, displayStyle);
     }
 
     /** State REJECTED with the given diagnostic; recipe, progress and saved ticks are cleared. */
     public SealBox withRejection(RejectDiagnostic diagnostic) {
         return new SealBox(minPos, maxPos, controllerPos, inputPortPos, outputPortPos, SealState.REJECTED,
-                Optional.of(diagnostic), Optional.empty(), 0, 0, List.of());
+                Optional.of(diagnostic), Optional.empty(), 0, 0, List.of(), displayStyle);
     }
 
     public SealBox withRejectDiagnostic(Optional<RejectDiagnostic> diagnostic) {
         return new SealBox(minPos, maxPos, controllerPos, inputPortPos, outputPortPos, state, diagnostic,
-                activeRecipe, sleepingBlockEntityCount, samplingProgressPermille, savedTicks);
+                activeRecipe, sleepingBlockEntityCount, samplingProgressPermille, savedTicks, displayStyle);
     }
 
     public SealBox withRecipe(Optional<Recipe> recipe) {
         return new SealBox(minPos, maxPos, controllerPos, inputPortPos, outputPortPos, state, rejectDiagnostic,
-                recipe, sleepingBlockEntityCount, samplingProgressPermille, savedTicks);
+                recipe, sleepingBlockEntityCount, samplingProgressPermille, savedTicks, displayStyle);
     }
 
     public SealBox withRecipe(Recipe recipe) {
@@ -232,16 +253,21 @@ public record SealBox(
 
     public SealBox withSleepingBlockEntityCount(int count) {
         return new SealBox(minPos, maxPos, controllerPos, inputPortPos, outputPortPos, state, rejectDiagnostic,
-                activeRecipe, count, samplingProgressPermille, savedTicks);
+                activeRecipe, count, samplingProgressPermille, savedTicks, displayStyle);
     }
 
     public SealBox withSamplingProgress(int permille) {
         return new SealBox(minPos, maxPos, controllerPos, inputPortPos, outputPortPos, state, rejectDiagnostic,
-                activeRecipe, sleepingBlockEntityCount, permille, savedTicks);
+                activeRecipe, sleepingBlockEntityCount, permille, savedTicks, displayStyle);
     }
 
     public SealBox withSavedTicks(List<SavedScheduledTick> ticks) {
         return new SealBox(minPos, maxPos, controllerPos, inputPortPos, outputPortPos, state, rejectDiagnostic,
-                activeRecipe, sleepingBlockEntityCount, samplingProgressPermille, ticks);
+                activeRecipe, sleepingBlockEntityCount, samplingProgressPermille, ticks, displayStyle);
+    }
+
+    public SealBox withDisplayStyle(SealDisplayStyle newStyle) {
+        return new SealBox(minPos, maxPos, controllerPos, inputPortPos, outputPortPos, state, rejectDiagnostic,
+                activeRecipe, sleepingBlockEntityCount, samplingProgressPermille, savedTicks, newStyle);
     }
 }

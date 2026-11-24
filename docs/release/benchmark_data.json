@@ -1,0 +1,88 @@
+{
+  "mod": "Box It Up (BIU)",
+  "mc_version": "26.3",
+  "neoforge_version": "26.3.0.103",
+  "java": "25.0.5",
+  "cpu": "Intel(R) Core(TM) i9-9900 CPU @ 3.10GHz",
+  "measured_ticks": 150,
+  "warmup_ticks": 60,
+  "points": [
+    {
+      "factories": 1,
+      "factory_block_entities": 171,
+      "sleeping_block_entities": 168,
+      "vanilla_avg_mspt": 0.6002,
+      "vanilla_median_mspt": 0.5612,
+      "vanilla_p95_mspt": 0.9082,
+      "sealed_avg_mspt": 0.3083,
+      "sealed_median_mspt": 0.2698,
+      "sealed_p95_mspt": 0.5119
+    },
+    {
+      "factories": 4,
+      "factory_block_entities": 684,
+      "sleeping_block_entities": 672,
+      "vanilla_avg_mspt": 0.7615,
+      "vanilla_median_mspt": 0.7098,
+      "vanilla_p95_mspt": 0.9755,
+      "sealed_avg_mspt": 0.3974,
+      "sealed_median_mspt": 0.3735,
+      "sealed_p95_mspt": 0.6295
+    },
+    {
+      "factories": 8,
+      "factory_block_entities": 1368,
+      "sleeping_block_entities": 1344,
+      "vanilla_avg_mspt": 1.3419,
+      "vanilla_median_mspt": 1.3440,
+      "vanilla_p95_mspt": 1.7524,
+      "sealed_avg_mspt": 0.5109,
+      "sealed_median_mspt": 0.4683,
+      "sealed_p95_mspt": 0.7399
+    },
+    {
+      "factories": 12,
+      "factory_block_entities": 2052,
+      "sleeping_block_entities": 2016,
+      "vanilla_avg_mspt": 1.4019,
+      "vanilla_median_mspt": 1.2444,
+      "vanilla_p95_mspt": 1.9690,
+      "sealed_avg_mspt": 0.5429,
+      "sealed_median_mspt": 0.5025,
+      "sealed_p95_mspt": 0.7984
+    },
+    {
+      "factories": 16,
+      "factory_block_entities": 2736,
+      "sleeping_block_entities": 2688,
+      "vanilla_avg_mspt": 1.7260,
+      "vanilla_median_mspt": 1.6237,
+      "vanilla_p95_mspt": 2.4289,
+      "sealed_avg_mspt": 0.5402,
+      "sealed_median_mspt": 0.5003,
+      "sealed_p95_mspt": 0.7728
+    },
+    {
+      "factories": 24,
+      "factory_block_entities": 4104,
+      "sleeping_block_entities": 4032,
+      "vanilla_avg_mspt": 2.3072,
+      "vanilla_median_mspt": 2.1907,
+      "vanilla_p95_mspt": 3.1621,
+      "sealed_avg_mspt": 0.7405,
+      "sealed_median_mspt": 0.6719,
+      "sealed_p95_mspt": 1.0174
+    },
+    {
+      "factories": 36,
+      "factory_block_entities": 6156,
+      "sleeping_block_entities": 6048,
+      "vanilla_avg_mspt": 2.9483,
+      "vanilla_median_mspt": 2.8608,
+      "vanilla_p95_mspt": 3.7097,
+      "sealed_avg_mspt": 0.9897,
+      "sealed_median_mspt": 0.8885,
+      "sealed_p95_mspt": 1.4422
+    }
+  ]
+}
