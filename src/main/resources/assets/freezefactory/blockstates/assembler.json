@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=east": { "model": "freezefactory:block/assembler", "y": 90 },
+    "facing=north": { "model": "freezefactory:block/assembler" },
+    "facing=south": { "model": "freezefactory:block/assembler", "y": 180 },
+    "facing=west": { "model": "freezefactory:block/assembler", "y": 270 }
+  }
+}

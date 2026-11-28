@@ -54,6 +54,14 @@ public class SealWrenchItem extends Item {
                 }
                 return InteractionResult.SUCCESS_SERVER;
             }
+            if (level.getBlockEntity(pos) instanceof AssemblerBlockEntity assembler) {
+                if (player.isShiftKeyDown()) {
+                    assembler.cycleMode(serverLevel, player);
+                } else {
+                    assembler.sendStatusOverlay(player);
+                }
+                return InteractionResult.SUCCESS_SERVER;
+            }
             if (player.isShiftKeyDown()) {
                 boolean nowExempt = FFServices.silent().toggleExempt(serverLevel, pos);
                 player.sendOverlayMessage(Component.translatable(nowExempt ? FFLang.WRENCH_EXEMPT_ON : FFLang.WRENCH_EXEMPT_OFF));

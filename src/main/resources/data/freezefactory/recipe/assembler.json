@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "B": "minecraft:copper_block",
+    "C": "minecraft:comparator",
+    "T": "minecraft:crafting_table",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "ICI",
+    "RTR",
+    "IBI"
+  ],
+  "result": {
+    "id": "freezefactory:assembler"
+  }
+}

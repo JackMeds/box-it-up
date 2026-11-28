@@ -11,6 +11,7 @@ import dev.jackmeds.freezefactory.api.SealBox;
 import dev.jackmeds.freezefactory.api.SilentMode;
 import dev.jackmeds.freezefactory.api.SilentNodeInfo;
 import dev.jackmeds.freezefactory.api.SilentQuery;
+import dev.jackmeds.freezefactory.core.AssemblerBlockEntity;
 import dev.jackmeds.freezefactory.core.ControllerBlockEntity;
 import dev.jackmeds.freezefactory.core.SealWrenchItem;
 import dev.jackmeds.freezefactory.profiling.PortBlockEntity;
@@ -516,6 +517,7 @@ public final class SilentOptManager implements SilentQuery {
                 if (be.isRemoved()
                         || be instanceof ControllerBlockEntity
                         || be instanceof PortBlockEntity
+                        || be instanceof AssemblerBlockEntity
                         || silentData.isExempt(pos)) {
                     continue;
                 }
@@ -671,7 +673,9 @@ public final class SilentOptManager implements SilentQuery {
                     return false;
                 }
                 BlockEntity extBe = level.getBlockEntity(ext);
-                if (extBe instanceof ControllerBlockEntity || extBe instanceof PortBlockEntity) {
+                if (extBe instanceof ControllerBlockEntity
+                        || extBe instanceof PortBlockEntity
+                        || extBe instanceof AssemblerBlockEntity) {
                     return false;
                 }
                 if (extBe instanceof Container && !(extBe instanceof Hopper) && !(extBe instanceof AbstractFurnaceBlockEntity)) {

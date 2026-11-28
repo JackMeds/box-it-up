@@ -1,22 +1,34 @@
 package dev.jackmeds.freezefactory.registry;
 
+import com.mojang.serialization.Codec;
 import dev.jackmeds.freezefactory.api.ChunkSealData;
 import dev.jackmeds.freezefactory.api.ChunkSilentData;
 import dev.jackmeds.freezefactory.api.ClientSealView;
 import dev.jackmeds.freezefactory.api.ClientSilentView;
 import dev.jackmeds.freezefactory.api.FFLang;
+import dev.jackmeds.freezefactory.api.FactoryBlueprintData;
+import dev.jackmeds.freezefactory.api.PackagedFactoryData;
+import dev.jackmeds.freezefactory.core.AssemblerBlock;
+import dev.jackmeds.freezefactory.core.AssemblerBlockEntity;
+import dev.jackmeds.freezefactory.core.BlueprintDuplicateRecipe;
+import dev.jackmeds.freezefactory.core.BlueprintItem;
 import dev.jackmeds.freezefactory.core.ControllerBlock;
 import dev.jackmeds.freezefactory.core.ControllerBlockEntity;
+import dev.jackmeds.freezefactory.core.PackagedFactoryItem;
 import dev.jackmeds.freezefactory.core.SealWrenchItem;
+import dev.jackmeds.freezefactory.network.FFNetwork;
 import dev.jackmeds.freezefactory.profiling.PortBlock;
 import dev.jackmeds.freezefactory.profiling.PortBlockEntity;
 import java.util.function.Supplier;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -44,10 +56,37 @@ public final class FFRegistry {
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES =
             DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, MODID);
+    public static final DeferredRegister.DataComponents DATA_COMPONENTS =
+            DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, MODID);
+    public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS =
+            DeferredRegister.create(Registries.RECIPE_SERIALIZER, MODID);
 
     /** {@code freezefactory:seal_blacklist} (§2.1.4); entries maintained by S0-MODSCOUT. */
     public static final TagKey<Block> SEAL_BLACKLIST =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(MODID, "seal_blacklist"));
+    public static final TagKey<Block> BLUEPRINT_BLACKLIST =
+            TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(MODID, "blueprint_blacklist"));
+    public static final TagKey<Block> BLUEPRINT_WHITELIST =
+            TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(MODID, "blueprint_whitelist"));
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<FactoryBlueprintData>> FACTORY_BLUEPRINT =
+            DATA_COMPONENTS.registerComponentType("blueprint_data", builder -> builder
+                    .persistent(FactoryBlueprintData.CODEC)
+                    .networkSynchronized(FactoryBlueprintData.STREAM_CODEC)
+                    .cacheEncoding());
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Identifier>> BLUEPRINT_ID =
+            DATA_COMPONENTS.registerComponentType("blueprint_id", builder -> builder
+                    .persistent(Identifier.CODEC)
+                    .networkSynchronized(Identifier.STREAM_CODEC));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<PackagedFactoryData>> PACKAGED_FACTORY_DATA =
+            DATA_COMPONENTS.registerComponentType("packaged_factory_data", builder -> builder
+                    .persistent(PackagedFactoryData.CODEC)
+                    .networkSynchronized(PackagedFactoryData.STREAM_CODEC)
+                    .cacheEncoding());
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> PREVIEW_ROTATION =
+            DATA_COMPONENTS.registerComponentType("preview_rotation", builder -> builder
+                    .persistent(Codec.INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT));
 
     public static final DeferredBlock<ControllerBlock> CONTROLLER = BLOCKS.registerBlock("controller",
             ControllerBlock::new, p -> p.strength(3.5F, 6.0F).requiresCorrectToolForDrops());
@@ -55,12 +94,19 @@ public final class FFRegistry {
             p -> new PortBlock(p, true), p -> p.strength(3.5F, 6.0F).requiresCorrectToolForDrops());
     public static final DeferredBlock<PortBlock> OUTPUT_PORT = BLOCKS.registerBlock("output_port",
             p -> new PortBlock(p, false), p -> p.strength(3.5F, 6.0F).requiresCorrectToolForDrops());
+    public static final DeferredBlock<AssemblerBlock> ASSEMBLER = BLOCKS.registerBlock("assembler",
+            AssemblerBlock::new, p -> p.strength(3.5F, 6.0F).requiresCorrectToolForDrops());
 
     public static final DeferredItem<BlockItem> CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem(CONTROLLER);
     public static final DeferredItem<BlockItem> INPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(INPUT_PORT);
     public static final DeferredItem<BlockItem> OUTPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(OUTPUT_PORT);
+    public static final DeferredItem<BlockItem> ASSEMBLER_ITEM = ITEMS.registerSimpleBlockItem(ASSEMBLER);
     public static final DeferredItem<SealWrenchItem> SEAL_WRENCH = ITEMS.registerItem("seal_wrench",
             SealWrenchItem::new, p -> p.stacksTo(1));
+    public static final DeferredItem<BlueprintItem> BLUEPRINT = ITEMS.registerItem("blueprint",
+            BlueprintItem::new, p -> p.stacksTo(16));
+    public static final DeferredItem<PackagedFactoryItem> PACKAGED_FACTORY = ITEMS.registerItem("packaged_factory",
+            PackagedFactoryItem::new, p -> p.stacksTo(1));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ControllerBlockEntity>> CONTROLLER_BE =
             BLOCK_ENTITY_TYPES.register("controller",
@@ -69,6 +115,12 @@ public final class FFRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PortBlockEntity>> PORT_BE =
             BLOCK_ENTITY_TYPES.register("port",
                     () -> new BlockEntityType<>(PortBlockEntity::new, INPUT_PORT.get(), OUTPUT_PORT.get()));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AssemblerBlockEntity>> ASSEMBLER_BE =
+            BLOCK_ENTITY_TYPES.register("assembler",
+                    () -> new BlockEntityType<>(AssemblerBlockEntity::new, ASSEMBLER.get()));
+
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<BlueprintDuplicateRecipe>> BLUEPRINT_DUPLICATE_SERIALIZER =
+            RECIPE_SERIALIZERS.register("blueprint_duplicate", () -> BlueprintDuplicateRecipe.SERIALIZER);
 
     /**
      * Chunk box registry (§2.8.1–2): persisted with {@link ChunkSealData#MAP_CODEC}, synced to tracking clients with
@@ -101,12 +153,16 @@ public final class FFRegistry {
         ITEMS.register(modBus);
         BLOCK_ENTITY_TYPES.register(modBus);
         ATTACHMENT_TYPES.register(modBus);
+        DATA_COMPONENTS.register(modBus);
+        RECIPE_SERIALIZERS.register(modBus);
+        FFNetwork.register(modBus);
         modBus.addListener(FFRegistry::registerCapabilities);
         modBus.addListener(FFRegistry::buildCreativeTabs);
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.Item.BLOCK, PORT_BE.get(), PortBlockEntity::getSidedHandler);
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ASSEMBLER_BE.get(), AssemblerBlockEntity::getSidedHandler);
     }
 
     private static void buildCreativeTabs(BuildCreativeModeTabContentsEvent event) {
@@ -114,7 +170,10 @@ public final class FFRegistry {
             event.accept(CONTROLLER_ITEM.get());
             event.accept(INPUT_PORT_ITEM.get());
             event.accept(OUTPUT_PORT_ITEM.get());
+            event.accept(ASSEMBLER_ITEM.get());
             event.accept(SEAL_WRENCH.get());
+            event.accept(BLUEPRINT.get());
+            event.accept(PACKAGED_FACTORY.get());
         }
     }
 

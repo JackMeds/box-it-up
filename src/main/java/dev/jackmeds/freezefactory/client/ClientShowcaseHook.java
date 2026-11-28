@@ -4,13 +4,20 @@ import com.mojang.blaze3d.platform.Window;
 import dev.jackmeds.freezefactory.FreezeFactory;
 import dev.jackmeds.freezefactory.api.FFConfig;
 import dev.jackmeds.freezefactory.api.FFServices;
+import dev.jackmeds.freezefactory.api.FactoryBlueprintData;
 import dev.jackmeds.freezefactory.api.PortLedgerAccess;
 import dev.jackmeds.freezefactory.api.SealBox;
 import dev.jackmeds.freezefactory.api.SealDisplayStyle;
 import dev.jackmeds.freezefactory.api.SealState;
+import dev.jackmeds.freezefactory.core.AssemblerBlock;
+import dev.jackmeds.freezefactory.core.AssemblerBlockEntity;
+import dev.jackmeds.freezefactory.core.BlueprintItem;
 import dev.jackmeds.freezefactory.core.ControllerBlockEntity;
+import dev.jackmeds.freezefactory.core.PackagedFactoryItem;
 import dev.jackmeds.freezefactory.profiling.PortBlock;
 import dev.jackmeds.freezefactory.registry.FFRegistry;
+import dev.jackmeds.freezefactory.server.BlueprintService;
+import dev.jackmeds.freezefactory.server.PackagedFactoryService;
 import java.io.File;
 import java.util.Optional;
 import java.util.Set;
@@ -30,15 +37,18 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.clock.WorldClock;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.gamerules.GameRules;
@@ -58,17 +68,19 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Automated showcase &amp; English real-game screenshot capture hook (CR-4).
+ * Automated showcase &amp; English real-game screenshot capture hook (CR-4 + CR-5).
  * <p>
- * Active ONLY when {@code -Dfreezefactory.showcase=true} or {@code FF_SHOWCASE=1}. Captures 10 crisp 1280x720 English
- * screenshots covering the new 3D SVG-designed blocks, preview, laser sampling, 4 signature display styles, silent
- * auto-takeover + wrench overlay, lossless wake-on-touch GUI, and all 4 mod items + English tooltip.
+ * Active ONLY when {@code -Dfreezefactory.showcase=true} or {@code FF_SHOWCASE=1}. Captures 14 crisp 1280x720 English
+ * screenshots covering the 3D SVG-designed blocks, preview, laser sampling, 4 signature display styles, silent
+ * auto-takeover + wrench overlay, lossless wake-on-touch GUI, all 7 mod items + English tooltip, Blueprint 3D ghost,
+ * Factory Assembler + Jade BOM progress, and Packaged Factory 3D preview &amp; rotated deployment.
  */
 @EventBusSubscriber(modid = FreezeFactory.MODID, value = Dist.CLIENT)
 public final class ClientShowcaseHook {
     private static final Logger LOGGER = LoggerFactory.getLogger("FreezeFactory/Showcase");
     private static final boolean ENABLED =
             Boolean.getBoolean("freezefactory.showcase") || "1".equals(System.getenv("FF_SHOWCASE"));
+    private static final int EXPECTED_SHOTS = 14;
 
     private enum Stage {
         WAIT_MENU,
@@ -97,8 +109,18 @@ public final class ClientShowcaseHook {
         SHOT_8_SILENT_CAPTURE,
         SHOT_9_WAKE_GUI_OPEN,
         SHOT_9_WAKE_GUI_CAPTURE,
+        PREPARE_CR5_ITEMS,
         SHOT_10_INV_OPEN,
         SHOT_10_INV_CAPTURE,
+        SHOT_11_BLUEPRINT_PREPARE,
+        SHOT_11_BLUEPRINT_CAPTURE,
+        SHOT_12_ASSEMBLER_PREPARE,
+        SHOT_12_ASSEMBLER_CAPTURE,
+        SHOT_13_PACKAGED_PREVIEW_PREPARE,
+        SHOT_13_PACKAGED_PREVIEW_CAPTURE,
+        DEPLOY_PACKAGED_FACTORY,
+        SHOT_14_PACKAGED_DEPLOY_PREPARE,
+        SHOT_14_PACKAGED_DEPLOY_CAPTURE,
         WAIT_WRITE,
         DONE
     }
@@ -107,6 +129,8 @@ public final class ClientShowcaseHook {
     private static int stageTicks;
     private static int totalTicks;
     private static volatile boolean sceneReady;
+    private static volatile boolean cr5Prepared;
+    private static volatile boolean packagedDeployed;
     private static volatile @Nullable String pendingCaptureFile;
     private static volatile boolean captureInFlight;
     private static volatile int capturesCompleted;
@@ -121,6 +145,14 @@ public final class ClientShowcaseHook {
     private static BlockPos silentIdleFurnace = BlockPos.ZERO;
     private static BlockPos silentExemptFurnace = BlockPos.ZERO;
 
+    private static BlockPos bpCtrl = BlockPos.ZERO;
+    private static BlockPos assemblerPos = BlockPos.ZERO;
+    private static BlockPos pkgTargetFloor = BlockPos.ZERO;
+    private static BlockPos deployedCtrl = BlockPos.ZERO;
+
+    private static ItemStack imprintedBlueprint = ItemStack.EMPTY;
+    private static ItemStack boxedFactoryStack = ItemStack.EMPTY;
+
     private static @Nullable Vec3 lockedEyePos;
     private static @Nullable Vec3 lockedLookTarget;
 
@@ -133,7 +165,7 @@ public final class ClientShowcaseHook {
             return;
         }
         totalTicks++;
-        if (totalTicks > 5500) {
+        if (totalTicks > 7000) {
             LOGGER.error("FF_SHOWCASE timeout at stage {}", stage);
             stage = Stage.DONE;
             Minecraft.getInstance().stop();
@@ -259,15 +291,71 @@ public final class ClientShowcaseHook {
             case SHOT_9_WAKE_GUI_OPEN -> handleShot9WakeGui(mc);
             case SHOT_9_WAKE_GUI_CAPTURE -> {
                 mc.gui.setScreen(null);
-                transition(Stage.SHOT_10_INV_OPEN);
+                transition(Stage.PREPARE_CR5_ITEMS);
             }
+            case PREPARE_CR5_ITEMS -> handlePrepareCr5Items(mc);
             case SHOT_10_INV_OPEN -> handleShot10Inv(mc);
             case SHOT_10_INV_CAPTURE -> {
                 mc.gui.setScreen(null);
-                transition(Stage.WAIT_WRITE);
+                transition(Stage.SHOT_11_BLUEPRINT_PREPARE);
             }
+            case SHOT_11_BLUEPRINT_PREPARE -> {
+                if (stageTicks == 1) {
+                    selectHotbarAndView(mc, imprintedBlueprint.copy(),
+                            new Vec3(bpCtrl.getX() - 1.8, bpCtrl.getY() + 2.2, bpCtrl.getZ() - 2.6),
+                            Vec3.atCenterOf(bpCtrl));
+                }
+                if (mc.level != null && mc.level.isLoaded(bpCtrl) && stageTicks >= 38) {
+                    requestShot("11_blueprint_ghost.png");
+                    transition(Stage.SHOT_11_BLUEPRINT_CAPTURE);
+                }
+            }
+            case SHOT_11_BLUEPRINT_CAPTURE -> transition(Stage.SHOT_12_ASSEMBLER_PREPARE);
+            case SHOT_12_ASSEMBLER_PREPARE -> {
+                if (stageTicks == 1) {
+                    selectHotbarAndView(mc, ItemStack.EMPTY,
+                            new Vec3(assemblerPos.getX() - 2.0, assemblerPos.getY() + 2.2, assemblerPos.getZ() - 2.6),
+                            Vec3.atCenterOf(assemblerPos));
+                }
+                if (mc.level != null
+                        && mc.level.isLoaded(assemblerPos)
+                        && mc.level.getBlockEntity(assemblerPos) instanceof AssemblerBlockEntity assembler
+                        && assembler.hasBlueprint()
+                        && stageTicks >= 40) {
+                    requestShot("12_assembler_ghost_jade.png");
+                    transition(Stage.SHOT_12_ASSEMBLER_CAPTURE);
+                }
+            }
+            case SHOT_12_ASSEMBLER_CAPTURE -> transition(Stage.SHOT_13_PACKAGED_PREVIEW_PREPARE);
+            case SHOT_13_PACKAGED_PREVIEW_PREPARE -> {
+                if (stageTicks == 1) {
+                    selectHotbarAndView(mc, boxedFactoryStack.copy(),
+                            new Vec3(pkgTargetFloor.getX() - 2.4, pkgTargetFloor.getY() + 2.6,
+                                    pkgTargetFloor.getZ() - 2.4),
+                            new Vec3(pkgTargetFloor.getX() + 0.5, pkgTargetFloor.getY() + 1.0,
+                                    pkgTargetFloor.getZ() + 0.5));
+                }
+                if (mc.level != null && mc.level.isLoaded(pkgTargetFloor) && stageTicks >= 38) {
+                    requestShot("13_packaged_factory_preview.png");
+                    transition(Stage.SHOT_13_PACKAGED_PREVIEW_CAPTURE);
+                }
+            }
+            case SHOT_13_PACKAGED_PREVIEW_CAPTURE -> transition(Stage.DEPLOY_PACKAGED_FACTORY);
+            case DEPLOY_PACKAGED_FACTORY -> handleDeployPackagedFactory(mc);
+            case SHOT_14_PACKAGED_DEPLOY_PREPARE -> {
+                if (stageTicks == 1) {
+                    selectHotbarAndView(mc, ItemStack.EMPTY,
+                            new Vec3(deployedCtrl.getX() - 3.2, deployedCtrl.getY() + 1.8, deployedCtrl.getZ() - 1.6),
+                            Vec3.atCenterOf(deployedCtrl));
+                }
+                if (mc.level != null && mc.level.isLoaded(deployedCtrl) && stageTicks >= 38) {
+                    requestShot("14_packaged_factory_deployed.png");
+                    transition(Stage.SHOT_14_PACKAGED_DEPLOY_CAPTURE);
+                }
+            }
+            case SHOT_14_PACKAGED_DEPLOY_CAPTURE -> transition(Stage.WAIT_WRITE);
             case WAIT_WRITE -> {
-                if (capturesCompleted >= 10 || stageTicks >= 80) {
+                if (capturesCompleted >= EXPECTED_SHOTS || stageTicks >= 80) {
                     LOGGER.info("FF_SHOWCASE_OK captured={}", capturesCompleted);
                     stage = Stage.DONE;
                     mc.stop();
@@ -308,7 +396,15 @@ public final class ClientShowcaseHook {
         }
     }
 
+    private static void ensureShowcaseWindowSize(Minecraft mc) {
+        Window win = mc.getWindow();
+        if (win.getScreenWidth() != 1280 || win.getScreenHeight() != 720) {
+            win.setWindowed(1280, 720);
+        }
+    }
+
     private static void handleWaitMenu(Minecraft mc) {
+        ensureShowcaseWindowSize(mc);
         if (mc.gui.overlay() != null || mc.gui.screen() == null) {
             return;
         }
@@ -337,6 +433,7 @@ public final class ClientShowcaseHook {
     }
 
     private static void handleWaitIngame(Minecraft mc) {
+        ensureShowcaseWindowSize(mc);
         if (mc.level != null && mc.player != null && mc.getSingleplayerServer() != null && stageTicks >= 35) {
             transition(Stage.SETUP_SCENE);
         }
@@ -391,8 +488,34 @@ public final class ClientShowcaseHook {
             ChunkPos silentChunk = new ChunkPos(4, 2);
             BlockPos silentOrigin = new BlockPos(silentChunk.getMinBlockX(), baseY, silentChunk.getMinBlockZ());
             buildSilentShowcase(overworld, silentOrigin);
+
+            // Row 2 (z chunk = 6, z = 96..111): 64-block spacing prevents Assembler ghost bleed (radius = 48)
+            buildCleanPlatform(overworld, new BlockPos(-6, baseY - 1, 88), new BlockPos(152, baseY - 1, 118));
+            buildCr5Showcase(overworld, baseY);
             sceneReady = true;
         });
+    }
+
+    private static void buildCr5Showcase(ServerLevel level, int baseY) {
+        ChunkPos bpChunk = new ChunkPos(0, 6);
+        BlockPos bpOrigin = new BlockPos(bpChunk.getMinBlockX(), baseY, bpChunk.getMinBlockZ());
+        bpCtrl = bpOrigin.offset(6, 1, 6);
+        level.setBlock(bpCtrl, FFRegistry.CONTROLLER.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(bpOrigin.offset(6, 1, 7), Blocks.BLAST_FURNACE.defaultBlockState()
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH), Block.UPDATE_CLIENTS);
+        level.setBlock(bpOrigin.offset(6, 2, 7), Blocks.HOPPER.defaultBlockState()
+                .setValue(BlockStateProperties.FACING_HOPPER, Direction.EAST), Block.UPDATE_CLIENTS);
+
+        ChunkPos asmChunk = new ChunkPos(4, 6);
+        BlockPos asmOrigin = new BlockPos(asmChunk.getMinBlockX(), baseY, asmChunk.getMinBlockZ());
+        assemblerPos = asmOrigin.offset(8, 0, 5);
+        level.setBlock(assemblerPos, FFRegistry.ASSEMBLER.get().defaultBlockState()
+                .setValue(AssemblerBlock.FACING, Direction.NORTH), Block.UPDATE_CLIENTS);
+
+        ChunkPos pkgChunk = new ChunkPos(8, 6);
+        BlockPos pkgOrigin = new BlockPos(pkgChunk.getMinBlockX(), baseY, pkgChunk.getMinBlockZ());
+        pkgTargetFloor = pkgOrigin.offset(5, -1, 4);
+        deployedCtrl = new BlockPos(134, baseY + 1, 102);
     }
 
     private static void buildCleanPlatform(ServerLevel level, BlockPos min, BlockPos max) {
@@ -595,6 +718,115 @@ public final class ClientShowcaseHook {
         }
     }
 
+    private static void handlePrepareCr5Items(Minecraft mc) {
+        if (stageTicks > 1) {
+            if (cr5Prepared) {
+                transition(Stage.SHOT_10_INV_OPEN);
+            }
+            return;
+        }
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null) {
+            return;
+        }
+        cr5Prepared = false;
+        server.execute(() -> {
+            ServerLevel overworld = server.overworld();
+            ServerPlayer sp = server.getPlayerList().getPlayers().getFirst();
+            if (overworld.getBlockEntity(manualCtrl) instanceof ControllerBlockEntity ctrl) {
+                BlueprintService.captureFromSealedBox(
+                        overworld, ctrl, sp, InteractionHand.MAIN_HAND,
+                        new ItemStack(FFRegistry.BLUEPRINT.get()));
+                for (int i = sp.getInventory().getContainerSize() - 1; i >= 0; i--) {
+                    ItemStack st = sp.getInventory().getItem(i);
+                    if (st.getItem() instanceof BlueprintItem && BlueprintItem.isImprinted(st)) {
+                        FactoryBlueprintData raw = BlueprintItem.getBlueprintData(st);
+                        if (raw != null) {
+                            FactoryBlueprintData labeled = new FactoryBlueprintData(
+                                    raw.blueprintId(),
+                                    Optional.of("Dual Blast Smelter"),
+                                    raw.size(),
+                                    raw.controllerOffset(),
+                                    raw.inputPortOffset(),
+                                    raw.inputPortFacing(),
+                                    raw.outputPortOffset(),
+                                    raw.outputPortFacing(),
+                                    raw.palette(),
+                                    raw.stateIndices(),
+                                    raw.bom(),
+                                    raw.recipe(),
+                                    raw.displayStyle());
+                            imprintedBlueprint = BlueprintItem.createImprinted(labeled);
+                        } else {
+                            imprintedBlueprint = st.copy();
+                        }
+                        sp.getInventory().setItem(i, ItemStack.EMPTY);
+                        break;
+                    }
+                }
+
+                ctrl.setDisplayStyle(overworld, SealDisplayStyle.MONOCHROME);
+                PackagedFactoryService.packSealedBox(
+                        overworld, ctrl, sp, InteractionHand.MAIN_HAND,
+                        new ItemStack(FFRegistry.PACKAGED_FACTORY.get()));
+                for (int i = sp.getInventory().getContainerSize() - 1; i >= 0; i--) {
+                    ItemStack st = sp.getInventory().getItem(i);
+                    if (st.getItem() instanceof PackagedFactoryItem && PackagedFactoryItem.isBoxed(st)) {
+                        ItemStack boxed = st.copy();
+                        PackagedFactoryItem.setRotationSteps(boxed, 1);
+                        boxedFactoryStack = boxed;
+                        sp.getInventory().setItem(i, ItemStack.EMPTY);
+                        break;
+                    }
+                }
+            }
+
+            if (overworld.getBlockEntity(assemblerPos) instanceof AssemblerBlockEntity asm
+                    && !imprintedBlueprint.isEmpty()) {
+                asm.tryInsertBlueprint(overworld, sp, imprintedBlueprint.copy());
+                var handler = asm.getSidedHandler(Direction.UP);
+                try (Transaction tx = Transaction.openRoot()) {
+                    handler.insert(ItemResource.of(FFRegistry.CONTROLLER_ITEM.get()), 1, tx);
+                    handler.insert(ItemResource.of(FFRegistry.INPUT_PORT_ITEM.get()), 1, tx);
+                    handler.insert(ItemResource.of(FFRegistry.OUTPUT_PORT_ITEM.get()), 1, tx);
+                    handler.insert(ItemResource.of(Items.BLAST_FURNACE), 1, tx);
+                    handler.insert(ItemResource.of(Items.HOPPER), 4, tx);
+                    tx.commit();
+                }
+            }
+            cr5Prepared = true;
+        });
+    }
+
+    private static void handleDeployPackagedFactory(Minecraft mc) {
+        if (stageTicks > 1) {
+            if (packagedDeployed) {
+                transition(Stage.SHOT_14_PACKAGED_DEPLOY_PREPARE);
+            }
+            return;
+        }
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null) {
+            return;
+        }
+        packagedDeployed = false;
+        server.execute(() -> {
+            ServerLevel overworld = server.overworld();
+            ServerPlayer sp = server.getPlayerList().getPlayers().getFirst();
+            BlockHitResult hit = new BlockHitResult(
+                    new Vec3(pkgTargetFloor.getX() + 0.5, pkgTargetFloor.getY() + 1.0, pkgTargetFloor.getZ() + 0.5),
+                    Direction.UP,
+                    pkgTargetFloor,
+                    false);
+            InteractionResult res = PackagedFactoryService.deployPackagedFactory(
+                    overworld, new UseOnContext(overworld, sp, InteractionHand.MAIN_HAND, boxedFactoryStack.copy(), hit));
+            if (res != InteractionResult.SUCCESS_SERVER) {
+                LOGGER.warn("FF_SHOWCASE packaged factory deploy returned {}", res);
+            }
+            packagedDeployed = true;
+        });
+    }
+
     private static void handleShot10Inv(Minecraft mc) {
         if (stageTicks == 1 && mc.player != null) {
             lockedEyePos = null;
@@ -602,11 +834,16 @@ public final class ClientShowcaseHook {
             mc.player.getInventory().setItem(0, new ItemStack(FFRegistry.CONTROLLER_ITEM.get()));
             mc.player.getInventory().setItem(1, new ItemStack(FFRegistry.INPUT_PORT_ITEM.get()));
             mc.player.getInventory().setItem(2, new ItemStack(FFRegistry.OUTPUT_PORT_ITEM.get()));
-            mc.player.getInventory().setItem(3, new ItemStack(FFRegistry.SEAL_WRENCH.get()));
+            mc.player.getInventory().setItem(3, new ItemStack(FFRegistry.ASSEMBLER_ITEM.get()));
+            mc.player.getInventory().setItem(4, new ItemStack(FFRegistry.SEAL_WRENCH.get()));
+            mc.player.getInventory().setItem(5, imprintedBlueprint.copy());
+            mc.player.getInventory().setItem(6, boxedFactoryStack.copy());
+            mc.player.getInventory().setItem(7, ItemStack.EMPTY);
+            mc.player.getInventory().setItem(8, ItemStack.EMPTY);
             mc.gui.setScreen(new InventoryScreen(mc.player));
         } else if (mc.gui.screen() instanceof CreativeModeInventoryScreen creative) {
             Window win = mc.getWindow();
-            double guiX = creative.getLeftPos() + 9 + 3 * 18 + 8;
+            double guiX = creative.getLeftPos() + 9 + 5 * 18 + 8;
             double guiY = creative.getTopPos() + 112 + 8;
             double rawX = guiX * win.getScreenWidth() / Math.max(1, win.getGuiScaledWidth());
             double rawY = guiY * win.getScreenHeight() / Math.max(1, win.getGuiScaledHeight());

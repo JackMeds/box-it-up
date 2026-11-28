@@ -35,6 +35,14 @@ public interface SealControl {
     Optional<RejectDiagnostic> validateBox(Level level, BlockPos controllerPos, BlockPos inputPortPos, BlockPos outputPortPos);
 
     /**
+     * Validates an explicit bounding box (such as a matched datapack multiblock or blueprint footprint) without
+     * recomputing the envelope from the three control/port points. Pure check, no side effects.
+     */
+    default Optional<RejectDiagnostic> validateExplicitBox(Level level, SealBox box) {
+        return validateBox(level, box.controllerPos(), box.inputPortPos(), box.outputPortPos());
+    }
+
+    /**
      * §2.3 one-shot boundary audit. Returns {@code BOUNDARY_LEAK} with up to 8 offending in-box surface positions,
      * or empty when no leak was found. Pure check, no side effects.
      */

@@ -1,12 +1,12 @@
 <p><em>[Upload banner_1920x600.png via the CurseForge Images tab or replace this placeholder with the uploaded banner image URL.]</em></p>
 
 <h1>Box It Up (BIU)</h1>
-<p><strong>Zero-Config Silent Optimization &amp; Transactional Factory Freezing for Minecraft 26.3 (NeoForge)</strong></p>
+<p><strong>Zero-Config Silent Optimization, Transactional Factory Freezing &amp; Player Blueprints for Minecraft 26.3 (NeoForge)</strong></p>
 <p><em>Internal technical mod ID remains <code>freezefactory</code> for full save and addon backwards compatibility.</em></p>
 
 <hr />
 
-<h2>Two Complementary Optimization Modes</h2>
+<h2>Core Optimization &amp; Automation Systems</h2>
 
 <h3>1. Zero-Config Silent Auto-Takeover (Enabled by Default)</h3>
 <ul>
@@ -22,6 +22,22 @@
   <li>Right-click the <strong>Box Controller</strong> (or pulse it with redstone) to run <strong>Audit &rarr; Prewarm &rarr; Dual-Window Conservation Sampling &rarr; Sealed</strong>.</li>
   <li>While sealed, interior block entities sleep cleanly and exact measured rates transfer via atomic <code>Transaction.openRoot()</code> commits with cumulative target rounding (<code>floor(rate &times; elapsed) &minus; moved</code>).</li>
 </ol>
+
+<h3>3. Player Blueprints, Packaged Factories &amp; Factory Assemblers (v0.2.0)</h3>
+<p><em>[Upload 11_blueprint_ghost.png, 12_assembler_ghost_jade.png, 13_packaged_factory_preview.png, and 14_packaged_factory_deployed.png via CurseForge Images and link them in the gallery.]</em></p>
+<ul>
+  <li><strong>Factory Blueprint (<code>freezefactory:blueprint</code>)</strong>: Right-click any <code>SEALED</code> controller with a blank blueprint to snapshot a 1:1 <code>BlockState</code> palette (container inventories stripped), BOM, and verified recipe. Duplicate losslessly (1&times; Imprinted + 1&times; Blank &rarr; 2&times; Imprinted), project 4-way rotatable 3D build ghosts (<code>[R]</code> or <code>Sneak+Scroll</code>), and verify &amp; seal manual builds directly.</li>
+  <li><strong>Packaged Factory (<code>freezefactory:packaged_factory</code>)</strong>: Right-click any <code>SEALED</code> controller with an empty box to losslessly pack real blocks, full upgraded block entities, port buffers, and recipe without duplication. Hold the boxed item for a 4-way rotatable 3D holographic preview (cross-chunk or blocked cells highlight red) and right-click to deploy directly into <code>SEALED</code>.</li>
+  <li><strong>Factory Assembler (<code>freezefactory:assembler</code>)</strong>: Insert a blueprint to project a 3D build ghost; exposes a smart-whitelist <code>ResourceHandler&lt;ItemResource&gt;</code> accepting only missing BOM items with live <strong>Jade</strong> progress bars and missing-item breakdowns. <strong>Sneak-Right-Click with the Seal Diagnostic Wrench</strong> to toggle <em>In-Place Deploy</em> vs <em>Boxed Output</em>.</li>
+  <li><strong>Tier 1&ndash;3 Anti-Exploit</strong>: Tier 1 strips container inventories &amp; vanilla transient keys; Tier 2 diffs boxed BEs against fresh defaults alongside <code>#freezefactory:blueprint_blacklist</code> / <code>#freezefactory:blueprint_whitelist</code> and prompts using a Packaged Factory for upgraded BEs; Tier 3 enforces server-authoritative datapack templates.</li>
+</ul>
+
+<h3>4. Datapacks, ResourceChannelRegistry SPI &amp; KubeJS (v0.2.0)</h3>
+<ul>
+  <li>Hot-reloadable <code>data/&lt;namespace&gt;/freezefactory/multiblocks/&lt;id&gt;.json</code> with 3D <code>pattern</code> + <code>key</code> (exact blocks, <code>#tag</code>, state properties), 4-way rotation matching, <code>default_display_style</code>, <code>allow_unseal_to_blocks</code>, and deterministic <code>MultiRecipeExecutor</code> under <code>Transaction.openRoot()</code>.</li>
+  <li>Extensible <code>ResourceChannelRegistry</code> SPI implementing <code>freezefactory:item</code> while reserving <code>freezefactory:fluid</code> and <code>freezefactory:energy</code> channel slots.</li>
+  <li>Isolated KubeJS soft-dependency bridge (<code>KubeJSMultiblockEvent</code>, <code>KubeJSBridge</code>, <code>KubeJSMultiblockProvider</code>) and <code>/biu blueprint export &lt;id&gt;</code> JSON exporter.</li>
+</ul>
 
 <hr />
 
@@ -74,6 +90,9 @@
     <tr><td><strong>Box Controller</strong></td><td><code>freezefactory:controller</code></td><td>5&times; Iron Ingot, 1&times; Comparator, 2&times; Redstone, 1&times; Block of Copper</td></tr>
     <tr><td><strong>Proxy Input Port</strong></td><td><code>freezefactory:input_port</code></td><td>2&times; Iron Ingot, 1&times; Hopper, 1&times; Copper Ingot, 1&times; Redstone</td></tr>
     <tr><td><strong>Proxy Output Port</strong></td><td><code>freezefactory:output_port</code></td><td>2&times; Iron Ingot, 1&times; Hopper, 1&times; Copper Ingot, 1&times; Redstone</td></tr>
+    <tr><td><strong>Factory Assembler</strong></td><td><code>freezefactory:assembler</code></td><td>4&times; Iron Ingot, 1&times; Comparator, 2&times; Redstone, 1&times; Crafting Table, 1&times; Block of Copper</td></tr>
+    <tr><td><strong>Factory Blueprint</strong></td><td><code>freezefactory:blueprint</code></td><td>5&times; Paper, 2&times; Lapis Lazuli, 1&times; Copper Ingot, 1&times; Redstone <em>(Duplication: 1&times; Imprinted + 1&times; Blank &rarr; 2&times; Imprinted)</em></td></tr>
+    <tr><td><strong>Packaged Factory</strong></td><td><code>freezefactory:packaged_factory</code></td><td>3&times; Iron Ingot, 4&times; Copper Ingot, 1&times; Barrel, 1&times; Glass</td></tr>
     <tr><td><strong>Seal Diagnostic Wrench</strong></td><td><code>freezefactory:seal_wrench</code></td><td>2&times; Iron Ingot, 2&times; Copper Ingot, 1&times; Redstone</td></tr>
   </tbody>
 </table>
@@ -82,10 +101,11 @@
 
 <h2>Commands &amp; Mod Compatibility</h2>
 <ul>
+  <li><code>/biu blueprint export &lt;id&gt;</code> &mdash; Export a sealed box, held blueprint, or loaded template to <code>config/freezefactory/exported_blueprints/&lt;id&gt;.json</code>.</li>
   <li><code>/biu bench &lt;1-64&gt;</code> &mdash; Spawn standard 24-furnace benchmark boxes to test TPS locally.</li>
   <li><code>/biu style &lt;monochrome|armored|barrier|glint|frost|minimal&gt;</code> &mdash; Switch seal display styles.</li>
   <li><code>/biu silent status</code> / <code>/biu silent wakeall</code> / <code>/biu unsealall</code> &mdash; Admin status and emergency controls.</li>
-  <li>Optional <strong>Jade</strong> integration + tested with <strong>28 NeoForge 26.3 tech, pipe, storage, and logistics mods</strong> (including Powah, Mekanism, AE2, Ender IO, Pipez, XNet, Integrated Tunnels, Sophisticated Storage, Storage Drawers, Easy Villagers, CC: Tweaked, RFtools, Entangled, Tesseract).</li>
+  <li>Optional <strong>Jade</strong> &amp; <strong>KubeJS</strong> integrations + verified with <strong>153 GameTests</strong> and <strong>28 NeoForge 26.3 tech, pipe, storage, and logistics mods</strong> (including Powah, Mekanism, AE2, Ender IO, Pipez, XNet, Integrated Tunnels, Sophisticated Storage, Storage Drawers, Easy Villagers, CC: Tweaked, RFtools, Entangled, Tesseract).</li>
 </ul>
 
 <p>Licensed under the <strong>MIT License</strong>.</p>

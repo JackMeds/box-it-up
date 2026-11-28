@@ -1,9 +1,14 @@
 package dev.jackmeds.freezefactory.core;
 
+import com.google.gson.JsonElement;
+import com.mojang.serialization.Codec;
 import dev.jackmeds.freezefactory.api.BlackBoxExecutor;
 import dev.jackmeds.freezefactory.api.FFConfig;
 import dev.jackmeds.freezefactory.api.FFLang;
 import dev.jackmeds.freezefactory.api.FFServices;
+import dev.jackmeds.freezefactory.api.MultiRecipeExecutor;
+import dev.jackmeds.freezefactory.api.MultiblockDefinition;
+import dev.jackmeds.freezefactory.api.MultiblockService;
 import dev.jackmeds.freezefactory.api.PortLedgerAccess;
 import dev.jackmeds.freezefactory.api.Recipe;
 import dev.jackmeds.freezefactory.api.RejectDiagnostic;
@@ -17,21 +22,38 @@ import dev.jackmeds.freezefactory.api.SealDataAccess;
 import dev.jackmeds.freezefactory.api.SealDisplayStyle;
 import dev.jackmeds.freezefactory.api.SealState;
 import dev.jackmeds.freezefactory.api.ValidationResult;
+import dev.jackmeds.freezefactory.network.RejectionMarkersPayload;
 import dev.jackmeds.freezefactory.registry.FFRegistry;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.ExtraCodecs;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.jspecify.annotations.Nullable;
 
@@ -59,6 +81,11 @@ public class ControllerBlockEntity extends BlockEntity {
     private static final String KEY_EXEC_RECIPE = "executor_recipe";
     private static final String KEY_EXEC_STATE = "executor_state";
     private static final String KEY_PREFERRED_STYLE = "preferred_style";
+    private static final String KEY_MULTIBLOCK_ID = "multiblock_id";
+    private static final String KEY_ALLOW_UNSEAL = "allow_unseal_to_blocks";
+    private static final String KEY_MULTI_RECIPES = "multi_recipes";
+    private static final String KEY_EXTRA_CHANNELS = "extra_channels";
+    private static final String KEY_REJECT_MARKERS = "reject_markers";
 
     private SealState lastState = SealState.INACTIVE;
     private Optional<RejectDiagnostic> lastDiagnostic = Optional.empty();
@@ -68,6 +95,12 @@ public class ControllerBlockEntity extends BlockEntity {
     private int pollCounter;
     private long lastPublishTick;
     private @Nullable SealDisplayStyle preferredStyle;
+    private @Nullable Identifier multiblockId;
+    private boolean allowUnsealToBlocks = true;
+    private List<MultiblockDefinition.MultiRecipeEntry> multiRecipes = List.of();
+    private Map<Identifier, JsonElement> extraChannels = Map.of();
+    private List<BlockPos> rejectMarkers = List.of();
+    private static volatile @Nullable BiConsumer<BlockPos, List<BlockPos>> rejectMarkersClientHook;
 
     private @Nullable SamplingSession session;
     private @Nullable BlackBoxExecutor executor;
@@ -86,6 +119,81 @@ public class ControllerBlockEntity extends BlockEntity {
 
     public boolean isOwned() {
         return owned;
+    }
+
+    public Optional<Identifier> getMultiblockId() {
+        return Optional.ofNullable(multiblockId);
+    }
+
+    public boolean isAllowUnsealToBlocks() {
+        return allowUnsealToBlocks;
+    }
+
+    public List<MultiblockDefinition.MultiRecipeEntry> getActiveMultiRecipes() {
+        return multiRecipes;
+    }
+
+    public Map<Identifier, JsonElement> getExtraChannels() {
+        return extraChannels;
+    }
+
+    public @Nullable BlackBoxExecutor getActiveExecutor() {
+        return executor;
+    }
+
+    public static void registerRejectMarkersClientHook(@Nullable BiConsumer<BlockPos, List<BlockPos>> hook) {
+        rejectMarkersClientHook = hook;
+    }
+
+    public List<BlockPos> getRejectMarkers() {
+        return rejectMarkers;
+    }
+
+    public void setRejectMarkers(List<BlockPos> positions) {
+        List<BlockPos> next = positions == null
+                ? List.of()
+                : positions.stream().limit(RejectDiagnostic.MAX_POSITIONS).map(BlockPos::immutable).toList();
+        boolean changed = !next.equals(this.rejectMarkers);
+        if (changed) {
+            this.rejectMarkers = next;
+            setChanged();
+        }
+        if ((changed || !next.isEmpty()) && level instanceof ServerLevel serverLevel) {
+            BlockState state = getBlockState();
+            level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+            for (ServerPlayer tracking : serverLevel.getChunkSource().chunkMap.getPlayers(
+                    ChunkPos.containing(worldPosition), false)) {
+                if (tracking.connection != null && tracking.connection.hasChannel(RejectionMarkersPayload.TYPE)) {
+                    PacketDistributor.sendToPlayer(tracking, new RejectionMarkersPayload(worldPosition, next));
+                }
+            }
+        }
+    }
+
+    public void prepareForPack() {
+        owned = false;
+        session = null;
+        executor = null;
+        multiblockId = null;
+        allowUnsealToBlocks = true;
+        multiRecipes = List.of();
+        extraChannels = Map.of();
+        pollCounter = 0;
+        lastState = SealState.INACTIVE;
+        lastDiagnostic = Optional.empty();
+        rejectMarkers = List.of();
+        setChanged();
+    }
+
+    public boolean canUnsealToBlocks(ServerLevel level) {
+        if (multiblockId != null) {
+            Optional<MultiblockDefinition> live = FFServices.multiblocks()
+                    .flatMap(ms -> ms.getDefinition(level.getServer(), multiblockId));
+            if (live.isPresent()) {
+                return live.get().allowUnsealToBlocks();
+            }
+        }
+        return allowUnsealToBlocks;
     }
 
     public void setLastResult(SealState state, Optional<RejectDiagnostic> diagnostic) {
@@ -126,7 +234,9 @@ public class ControllerBlockEntity extends BlockEntity {
             SealBox box = existing.get();
             if (player == null || player.isShiftKeyDown()) {
                 boolean wasSealed = box.state().isFrozen();
-                releaseBox(level, control);
+                if (!releaseBox(level, control, player, false)) {
+                    return;
+                }
                 setLastResult(SealState.INACTIVE, Optional.empty());
                 tell(player, Component.translatable(wasSealed ? FFLang.CHAT_UNSEALED : FFLang.CHAT_CANCELLED));
                 if (wasSealed) {
@@ -138,6 +248,21 @@ public class ControllerBlockEntity extends BlockEntity {
             sendInspectActionBar(player, box);
             return;
         }
+
+        Optional<MultiblockService.MatchResult> multiblockMatch = FFServices.multiblocks()
+                .flatMap(ms -> ms.matchAtController(level, worldPosition));
+        if (multiblockMatch.isPresent()) {
+            MultiblockService.MatchResult match = multiblockMatch.get();
+            SealDisplayStyle style = preferredStyle != null ? preferredStyle : match.definition().defaultDisplayStyle();
+            sealWithMultiblock(level, match.definition(), match.toSealBox(style), player);
+            return;
+        }
+
+        multiblockId = null;
+        allowUnsealToBlocks = true;
+        multiRecipes = List.of();
+        extraChannels = Map.of();
+        setRejectMarkers(List.of());
 
         // AUDIT: §2.1 validation, then the §2.3 boundary audit.
         setLastResult(SealState.AUDIT, Optional.empty());
@@ -188,6 +313,10 @@ public class ControllerBlockEntity extends BlockEntity {
         owned = false;
         session = null;
         executor = null;
+        multiblockId = null;
+        allowUnsealToBlocks = true;
+        multiRecipes = List.of();
+        extraChannels = Map.of();
         setLastResult(SealState.REJECTED, Optional.of(diagnostic));
         setChanged();
         Component msg = rejectionMessage(diagnostic);
@@ -198,16 +327,208 @@ public class ControllerBlockEntity extends BlockEntity {
         level.playSound(null, worldPosition, SoundEvents.DISPENSER_FAIL, SoundSource.BLOCKS, 1.0f, 0.8f);
     }
 
-    /** Cancel / unseal: unfreeze first (#46), then deisolate, then drop the entry and all runtime state. */
-    private void releaseBox(ServerLevel level, SealControl control) {
+    /** Cancel / unseal: enforces {@code allow_unseal_to_blocks} unless forced (admin/benchmark/removal). */
+    private boolean releaseBox(ServerLevel level, SealControl control, @Nullable Player player, boolean force) {
+        boolean wasSealed = SealDataAccess.boxByController(level, worldPosition)
+                .map(b -> b.state().isFrozen())
+                .orElse(false);
+        if (!force && wasSealed && !canUnsealToBlocks(level)) {
+            Component denied = Component.translatable(FFLang.CHAT_UNSEAL_DISALLOWED);
+            tell(player, denied);
+            if (player != null) {
+                player.sendOverlayMessage(denied);
+            }
+            level.playSound(null, worldPosition, SoundEvents.DISPENSER_FAIL, SoundSource.BLOCKS, 1.0f, 0.8f);
+            return false;
+        }
         control.unfreeze(level, worldPosition);
         control.deisolate(level, worldPosition);
         SealDataAccess.remove(level, worldPosition);
         owned = false;
         session = null;
         executor = null;
+        multiblockId = null;
+        allowUnsealToBlocks = true;
+        multiRecipes = List.of();
+        extraChannels = Map.of();
         pollCounter = 0;
+        setRejectMarkers(List.of());
         setChanged();
+        return true;
+    }
+
+    public boolean tryMatchAndSealPreset(ServerLevel level, Identifier presetId, @Nullable Player player) {
+        Optional<MultiblockService> serviceOpt = FFServices.multiblocks();
+        if (serviceOpt.isEmpty()) {
+            tell(player, Component.translatable(FFLang.CHAT_SERVICE_UNAVAILABLE));
+            return false;
+        }
+        MultiblockService service = serviceOpt.get();
+        Optional<MultiblockDefinition> defOpt = service.getDefinition(level.getServer(), presetId);
+        if (defOpt.isEmpty()) {
+            setRejectMarkers(List.of());
+            Component unknown = Component.translatable(FFLang.CHAT_MULTIBLOCK_UNKNOWN, presetId.toString());
+            tell(player, unknown);
+            if (player != null) {
+                player.sendOverlayMessage(unknown);
+            }
+            level.playSound(null, worldPosition, SoundEvents.DISPENSER_FAIL, SoundSource.BLOCKS, 1.0f, 0.8f);
+            return false;
+        }
+        Optional<MultiblockService.MatchResult> matchOpt =
+                service.matchDefinitionAtController(level, worldPosition, presetId);
+        if (matchOpt.isPresent()) {
+            MultiblockService.MatchResult match = matchOpt.get();
+            SealDisplayStyle style = preferredStyle != null ? preferredStyle : match.definition().defaultDisplayStyle();
+            return sealWithMultiblock(level, match.definition(), match.toSealBox(style), player);
+        }
+        BlockPos mismatch = service.findFirstMismatch(level, worldPosition, presetId).orElse(worldPosition);
+        setRejectMarkers(List.of(mismatch));
+        Component posComp = Component.translatable(FFLang.POSITION, mismatch.getX(), mismatch.getY(), mismatch.getZ());
+        Component msg = Component.translatable(FFLang.CHAT_BLUEPRINT_MATCH_FAILED, posComp);
+        tell(player, msg);
+        if (player != null) {
+            player.sendOverlayMessage(msg);
+        }
+        level.playSound(null, worldPosition, SoundEvents.DISPENSER_FAIL, SoundSource.BLOCKS, 1.0f, 0.8f);
+        return false;
+    }
+
+    public boolean sealWithMultiblock(
+            ServerLevel level,
+            MultiblockDefinition def,
+            SealBox candidateBox,
+            @Nullable Player player) {
+        return sealWithMultiblock(level, def, candidateBox, player, true);
+    }
+
+    private boolean sealWithMultiblock(
+            ServerLevel level,
+            MultiblockDefinition def,
+            SealBox candidateBox,
+            @Nullable Player player,
+            boolean notifySuccess) {
+        Optional<SealControl> controlOpt = FFServices.control();
+        Optional<MultiRecipeExecutor.Factory> multiFactoryOpt = FFServices.multiExecutorFactory();
+        if (controlOpt.isEmpty() || multiFactoryOpt.isEmpty()) {
+            tell(player, Component.translatable(FFLang.CHAT_SERVICE_UNAVAILABLE));
+            return false;
+        }
+        SealControl control = controlOpt.get();
+        SealDisplayStyle style = preferredStyle != null ? preferredStyle : def.defaultDisplayStyle();
+        SealBox styledBox = candidateBox.withDisplayStyle(style);
+
+        setLastResult(SealState.AUDIT, Optional.empty());
+        Optional<RejectDiagnostic> validationErr = control.validateExplicitBox(level, styledBox);
+        if (validationErr.isPresent()) {
+            SealDataAccess.upsert(level, styledBox.withRejection(validationErr.get()));
+            reject(player, validationErr.get());
+            return false;
+        }
+        Optional<RejectDiagnostic> leak = control.auditBoundary(level, styledBox);
+        if (leak.isPresent()) {
+            SealDataAccess.upsert(level, styledBox.withRejection(leak.get()));
+            reject(player, leak.get());
+            return false;
+        }
+
+        resetLedger(level, styledBox.inputPortPos());
+        resetLedger(level, styledBox.outputPortPos());
+        MultiRecipeExecutor multiExec = multiFactoryOpt.get().create(def.recipes(), def.extraChannels());
+        Recipe summaryRecipe = multiExec.recipe();
+
+        SealBox prewarm = styledBox.withState(SealState.PREWARM).withSamplingProgress(1000);
+        control.isolate(level, prewarm);
+        SealBox withRecipe = prewarm.withRecipe(summaryRecipe);
+        SealDataAccess.upsert(level, withRecipe);
+        control.freeze(level, withRecipe);
+
+        this.multiblockId = def.id().orElse(null);
+        this.allowUnsealToBlocks = def.allowUnsealToBlocks();
+        this.multiRecipes = List.copyOf(def.recipes());
+        this.extraChannels = Map.copyOf(def.extraChannels());
+        this.executor = multiExec;
+        this.session = null;
+        this.owned = true;
+        this.pollCounter = 0;
+        setRejectMarkers(List.of());
+        setLastResult(SealState.SEALED, Optional.empty());
+        setChanged();
+        level.playSound(null, worldPosition, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.0f, 1.2f);
+        if (notifySuccess) {
+            Component sealedMsg = def.id().isPresent()
+                    ? Component.translatable(FFLang.CHAT_MULTIBLOCK_SEALED, def.id().get().toString())
+                    : Component.translatable(FFLang.CHAT_BLUEPRINT_SEALED);
+            tell(player, sealedMsg);
+            if (player != null) {
+                player.sendOverlayMessage(sealedMsg);
+            }
+        }
+        return true;
+    }
+
+    public boolean sealFromSnapshot(
+            ServerLevel level,
+            SealBox candidateBox,
+            Recipe recipe,
+            @Nullable Identifier presetId,
+            @Nullable Player player) {
+        return sealFromSnapshot(level, candidateBox, recipe, presetId, player, true);
+    }
+
+    public boolean sealFromSnapshot(
+            ServerLevel level,
+            SealBox candidateBox,
+            Recipe recipe,
+            @Nullable Identifier presetId,
+            @Nullable Player player,
+            boolean notifySuccess) {
+        if (presetId != null) {
+            Optional<MultiblockDefinition> preset = FFServices.multiblocks()
+                    .flatMap(ms -> ms.getDefinition(level.getServer(), presetId));
+            if (preset.isPresent()) {
+                return sealWithMultiblock(level, preset.get(), candidateBox, player, notifySuccess);
+            }
+        }
+        Optional<SealControl> controlOpt = FFServices.control();
+        if (controlOpt.isEmpty() || FFServices.executorFactory().isEmpty()) {
+            tell(player, Component.translatable(FFLang.CHAT_SERVICE_UNAVAILABLE));
+            return false;
+        }
+        SealControl control = controlOpt.get();
+        SealDisplayStyle style = preferredStyle != null ? preferredStyle : candidateBox.displayStyle();
+        SealBox styledBox = candidateBox.withDisplayStyle(style);
+        setLastResult(SealState.AUDIT, Optional.empty());
+        Optional<RejectDiagnostic> validationErr = control.validateExplicitBox(level, styledBox);
+        if (validationErr.isPresent()) {
+            SealDataAccess.upsert(level, styledBox.withRejection(validationErr.get()));
+            reject(player, validationErr.get());
+            return false;
+        }
+        Optional<RejectDiagnostic> leak = control.auditBoundary(level, styledBox);
+        if (leak.isPresent()) {
+            SealDataAccess.upsert(level, styledBox.withRejection(leak.get()));
+            reject(player, leak.get());
+            return false;
+        }
+        resetLedger(level, styledBox.inputPortPos());
+        resetLedger(level, styledBox.outputPortPos());
+        this.multiblockId = null;
+        this.allowUnsealToBlocks = true;
+        this.multiRecipes = List.of();
+        SealBox prewarm = styledBox.withState(SealState.PREWARM).withSamplingProgress(1000);
+        control.isolate(level, prewarm);
+        this.owned = true;
+        seal(level, prewarm, recipe, controlOpt);
+        setRejectMarkers(List.of());
+        if (notifySuccess) {
+            Component msg = Component.translatable(FFLang.CHAT_BLUEPRINT_SEALED);
+            tell(player, msg);
+            if (player != null) {
+                player.sendOverlayMessage(msg);
+            }
+        }
+        return true;
     }
 
     private static void resetLedger(ServerLevel level, BlockPos portPos) {
@@ -294,10 +615,14 @@ public class ControllerBlockEntity extends BlockEntity {
     private void tickServer(ServerLevel level) {
         Optional<SealBox> entry = SealDataAccess.boxByController(level, worldPosition);
         if (entry.isEmpty()) {
-            if (owned || session != null || executor != null) {
+            if (owned || session != null || executor != null || multiblockId != null || !multiRecipes.isEmpty()) {
                 owned = false;
                 session = null;
                 executor = null;
+                multiblockId = null;
+                allowUnsealToBlocks = true;
+                multiRecipes = List.of();
+        extraChannels = Map.of();
                 setChanged();
             }
             if (lastState.isIsolated()) {
@@ -319,6 +644,10 @@ public class ControllerBlockEntity extends BlockEntity {
                 owned = false;
                 session = null;
                 executor = null;
+                multiblockId = null;
+                allowUnsealToBlocks = true;
+                multiRecipes = List.of();
+        extraChannels = Map.of();
                 setChanged();
                 mirror(box);
             }
@@ -400,7 +729,7 @@ public class ControllerBlockEntity extends BlockEntity {
     public void unsealForBenchmark(ServerLevel level) {
         Optional<SealControl> controlOpt = FFServices.control();
         if (controlOpt.isPresent()) {
-            releaseBox(level, controlOpt.get());
+            releaseBox(level, controlOpt.get(), null, true);
         }
         setLastResult(SealState.INACTIVE, Optional.empty());
     }
@@ -410,6 +739,10 @@ public class ControllerBlockEntity extends BlockEntity {
         if (control.isEmpty() || factory.isEmpty()) {
             return;
         }
+        multiblockId = null;
+        allowUnsealToBlocks = true;
+        multiRecipes = List.of();
+        extraChannels = Map.of();
         // freeze() rebuilds the SEALED entry from the stored one, so the recipe must be stored first.
         SealBox withRecipe = box.withRecipe(recipe).withSamplingProgress(1000);
         SealDataAccess.upsert(level, withRecipe);
@@ -418,17 +751,38 @@ public class ControllerBlockEntity extends BlockEntity {
         executor = factory.get().create(recipe);
         session = null;
         pollCounter = 0;
+        setRejectMarkers(List.of());
         setLastResult(SealState.SEALED, Optional.empty());
         setChanged();
     }
 
     private void tickSealed(ServerLevel level, SealBox box) {
         session = null;
+        if (!multiRecipes.isEmpty()) {
+            if (!(executor instanceof MultiRecipeExecutor multiExec) || !multiExec.entries().equals(multiRecipes)) {
+                Optional<MultiRecipeExecutor.Factory> factory = FFServices.multiExecutorFactory();
+                if (factory.isEmpty()) {
+                    return;
+                }
+                executor = factory.get().create(multiRecipes, extraChannels);
+            }
+            MultiRecipeExecutor multiExec = (MultiRecipeExecutor) executor;
+            setLastResult(SealState.SEALED, Optional.empty());
+            if (++pollCounter >= Math.max(1, FFConfig.pollTicks())) {
+                pollCounter = 0;
+                long prevProgress = multiExec.totalProgressTicks();
+                boolean committed = multiExec.tickPoll(level, box, level.getGameTime());
+                if (committed || multiExec.totalProgressTicks() != prevProgress) {
+                    setChanged();
+                }
+            }
+            return;
+        }
         if (box.activeRecipe().isEmpty()) {
             return;
         }
         Recipe recipe = box.activeRecipe().get();
-        if (executor == null || !executor.recipe().equals(recipe)) {
+        if (executor == null || executor instanceof MultiRecipeExecutor || !executor.recipe().equals(recipe)) {
             Optional<BlackBoxExecutor.Factory> factory = FFServices.executorFactory();
             if (factory.isEmpty()) {
                 return;
@@ -455,6 +809,10 @@ public class ControllerBlockEntity extends BlockEntity {
         owned = false;
         session = null;
         executor = null;
+        multiblockId = null;
+        allowUnsealToBlocks = true;
+        multiRecipes = List.of();
+        extraChannels = Map.of();
     }
 
     /** Lossless unseal of the box keyed by {@code pos} (idempotent): unfreeze → deisolate → remove entry. */
@@ -501,8 +859,24 @@ public class ControllerBlockEntity extends BlockEntity {
         owned = input.getBooleanOr(KEY_OWNED, false);
         pollCounter = Math.max(0, input.getIntOr(KEY_POLL_COUNTER, 0));
         preferredStyle = input.read(KEY_PREFERRED_STYLE, SealDisplayStyle.CODEC).orElse(null);
+        multiblockId = input.read(KEY_MULTIBLOCK_ID, Identifier.CODEC).orElse(null);
+        allowUnsealToBlocks = input.getBooleanOr(KEY_ALLOW_UNSEAL, true);
+        multiRecipes = input.read(KEY_MULTI_RECIPES, MultiblockDefinition.MultiRecipeEntry.CODEC.listOf())
+                .orElse(List.of());
+        extraChannels = input.read(KEY_EXTRA_CHANNELS, Codec.unboundedMap(Identifier.CODEC, ExtraCodecs.JSON))
+                .orElse(Map.of());
+        rejectMarkers = input.read(KEY_REJECT_MARKERS, BlockPos.CODEC.listOf()).orElse(List.of());
         session = null;
         executor = null;
+        if (!multiRecipes.isEmpty()) {
+            Optional<MultiRecipeExecutor.Factory> multiFactory = FFServices.multiExecutorFactory();
+            if (multiFactory.isPresent()) {
+                MultiRecipeExecutor restored = multiFactory.get().create(multiRecipes, extraChannels);
+                input.child(KEY_EXEC_STATE).ifPresent(restored::loadState);
+                executor = restored;
+                return;
+            }
+        }
         Optional<Recipe> recipe = input.read(KEY_EXEC_RECIPE, Recipe.CODEC);
         Optional<BlackBoxExecutor.Factory> factory = FFServices.executorFactory();
         if (recipe.isPresent() && factory.isPresent()) {
@@ -523,9 +897,50 @@ public class ControllerBlockEntity extends BlockEntity {
         if (preferredStyle != null) {
             output.store(KEY_PREFERRED_STYLE, SealDisplayStyle.CODEC, preferredStyle);
         }
+        if (multiblockId != null) {
+            output.store(KEY_MULTIBLOCK_ID, Identifier.CODEC, multiblockId);
+        }
+        output.putBoolean(KEY_ALLOW_UNSEAL, allowUnsealToBlocks);
+        if (!multiRecipes.isEmpty()) {
+            output.store(KEY_MULTI_RECIPES, MultiblockDefinition.MultiRecipeEntry.CODEC.listOf(), multiRecipes);
+        }
+        if (!extraChannels.isEmpty()) {
+            output.store(KEY_EXTRA_CHANNELS, Codec.unboundedMap(Identifier.CODEC, ExtraCodecs.JSON), extraChannels);
+        }
+        if (!rejectMarkers.isEmpty()) {
+            output.store(KEY_REJECT_MARKERS, BlockPos.CODEC.listOf(), rejectMarkers);
+        }
         if (executor != null) {
             output.store(KEY_EXEC_RECIPE, Recipe.CODEC, executor.recipe());
             executor.saveState(output.child(KEY_EXEC_STATE));
         }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
+        if (!rejectMarkers.isEmpty()) {
+            output.store(KEY_REJECT_MARKERS, BlockPos.CODEC.listOf(), rejectMarkers);
+        }
+        return output.buildResult();
+    }
+
+    @Override
+    public @Nullable Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void onDataPacket(Connection net, ValueInput valueInput) {
+        handleUpdateTag(valueInput);
+        BiConsumer<BlockPos, List<BlockPos>> hook = rejectMarkersClientHook;
+        if (hook != null && level != null && level.isClientSide()) {
+            hook.accept(worldPosition, rejectMarkers);
+        }
+    }
+
+    @Override
+    public void handleUpdateTag(ValueInput input) {
+        rejectMarkers = input.read(KEY_REJECT_MARKERS, BlockPos.CODEC.listOf()).orElse(List.of());
     }
 }

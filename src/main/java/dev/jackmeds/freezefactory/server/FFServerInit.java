@@ -39,6 +39,7 @@ public final class FFServerInit {
     public static void registerServices() {
         FFServices.registerQuery(SealQueryImpl.INSTANCE);
         FFServices.registerControl(SealControlImpl.INSTANCE);
+        FFServices.registerMultiblocks(MultiblockReloadListener.SERVICE);
     }
 
     @SubscribeEvent

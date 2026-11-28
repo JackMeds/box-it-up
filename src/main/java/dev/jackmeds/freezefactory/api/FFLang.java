@@ -109,6 +109,137 @@ public final class FFLang {
     public static final String TOOLTIP_WRENCH_3 = "tooltip.freezefactory.seal_wrench.3";
     public static final String TOOLTIP_WRENCH_4 = "tooltip.freezefactory.seal_wrench.4";
 
+    // CR-5 blocks & items
+    public static final String ITEM_BLUEPRINT = "item.freezefactory.blueprint";
+    /** args: display name or size label. */
+    public static final String ITEM_BLUEPRINT_IMPRINTED = "item.freezefactory.blueprint.imprinted";
+    public static final String ITEM_PACKAGED_FACTORY = "item.freezefactory.packaged_factory";
+    public static final String ITEM_PACKAGED_FACTORY_BOXED = "item.freezefactory.packaged_factory.boxed";
+    public static final String BLOCK_ASSEMBLER = "block.freezefactory.assembler";
+
+    // CR-5 item tooltips
+    public static final String TOOLTIP_BLUEPRINT_BLANK_1 = "tooltip.freezefactory.blueprint.blank.1";
+    public static final String TOOLTIP_BLUEPRINT_BLANK_2 = "tooltip.freezefactory.blueprint.blank.2";
+    /** args: sizeX, sizeY, sizeZ, recipeSummary. */
+    public static final String TOOLTIP_BLUEPRINT_IMPRINTED_1 = "tooltip.freezefactory.blueprint.imprinted.1";
+    public static final String TOOLTIP_BLUEPRINT_IMPRINTED_2 = "tooltip.freezefactory.blueprint.imprinted.2";
+    /** args: totalBlocks, uniqueMaterialTypes. */
+    public static final String TOOLTIP_BLUEPRINT_BOM_COUNT = "tooltip.freezefactory.blueprint.bom_count";
+    /** args: blueprintId. */
+    public static final String TOOLTIP_BLUEPRINT_PRESET = "tooltip.freezefactory.blueprint.preset";
+    public static final String TOOLTIP_PACKAGED_FACTORY_EMPTY_1 = "tooltip.freezefactory.packaged_factory.empty.1";
+    public static final String TOOLTIP_PACKAGED_FACTORY_EMPTY_2 = "tooltip.freezefactory.packaged_factory.empty.2";
+    /** args: sizeX, sizeY, sizeZ, blockEntityCount. */
+    public static final String TOOLTIP_PACKAGED_FACTORY_FILLED_1 = "tooltip.freezefactory.packaged_factory.filled.1";
+    public static final String TOOLTIP_PACKAGED_FACTORY_FILLED_2 = "tooltip.freezefactory.packaged_factory.filled.2";
+    /** args: rotation component. */
+    public static final String TOOLTIP_PACKAGED_FACTORY_ROTATION = "tooltip.freezefactory.packaged_factory.rotation";
+    public static final String TOOLTIP_ASSEMBLER_1 = "tooltip.freezefactory.assembler.1";
+    public static final String TOOLTIP_ASSEMBLER_2 = "tooltip.freezefactory.assembler.2";
+
+    // CR-5 assembler modes & Jade overlay
+    public static final String ASSEMBLER_MODE_DEPLOY = "freezefactory.assembler.mode.deploy";
+    public static final String ASSEMBLER_MODE_BOX = "freezefactory.assembler.mode.box";
+    public static final String JADE_ASSEMBLER_EMPTY = "freezefactory.jade.assembler.empty";
+    /** args: mode component. */
+    public static final String JADE_ASSEMBLER_MODE = "freezefactory.jade.assembler.mode";
+    /** args: suppliedCount, totalCount, percent. */
+    public static final String JADE_ASSEMBLER_PROGRESS = "freezefactory.jade.assembler.progress";
+    /** args: missingSummary. */
+    public static final String JADE_ASSEMBLER_MISSING = "freezefactory.jade.assembler.missing";
+    public static final String JADE_ASSEMBLER_READY = "freezefactory.jade.assembler.ready";
+
+    // CR-5 blueprint / anti-exploit / packaged factory / assembler chat & status
+    /** args: sizeX, sizeY, sizeZ. */
+    public static final String CHAT_BLUEPRINT_IMPRINTED = "freezefactory.chat.blueprint.imprinted";
+    public static final String CHAT_BLUEPRINT_NEED_SEALED = "freezefactory.chat.blueprint.need_sealed";
+    /** args: position component. */
+    public static final String CHAT_BLUEPRINT_BLACKLISTED = "freezefactory.chat.blueprint.blacklisted";
+    /** args: position component. */
+    public static final String CHAT_BLUEPRINT_TIER2_REJECTED = "freezefactory.chat.blueprint.tier2_rejected";
+    /** args: position component. */
+    public static final String CHAT_BLUEPRINT_MATCH_FAILED = "freezefactory.chat.blueprint.match_failed";
+    public static final String CHAT_BLUEPRINT_SEALED = "freezefactory.chat.blueprint.sealed";
+    public static final String CHAT_BLUEPRINT_ALREADY_IMPRINTED = "freezefactory.chat.blueprint.already_imprinted";
+    /** args: multiblock id. */
+    public static final String CHAT_MULTIBLOCK_UNKNOWN = "freezefactory.chat.multiblock.unknown";
+    /** args: multiblock id. */
+    public static final String CHAT_MULTIBLOCK_SEALED = "freezefactory.chat.multiblock.sealed";
+
+    public static final String CHAT_PACKAGED_PACKED = "freezefactory.chat.packaged.packed";
+    public static final String CHAT_PACKAGED_NEED_SEALED = "freezefactory.chat.packaged.need_sealed";
+    public static final String CHAT_PACKAGED_DEPLOYED = "freezefactory.chat.packaged.deployed";
+    /** args: position component. */
+    public static final String CHAT_PACKAGED_BLOCKED = "freezefactory.chat.packaged.blocked";
+    /** args: position component. */
+    public static final String CHAT_PACKAGED_OVERLAP = "freezefactory.chat.packaged.overlap";
+    public static final String CHAT_PACKAGED_CROSS_CHUNK = "freezefactory.chat.packaged.cross_chunk";
+    /** args: rotation component. */
+    public static final String CHAT_PACKAGED_ROTATED = "freezefactory.chat.packaged.rotated";
+    public static final String CHAT_UNSEAL_DISALLOWED = "freezefactory.chat.unseal_disallowed";
+
+    public static final String CHAT_ASSEMBLER_INSERTED = "freezefactory.chat.assembler.inserted";
+    public static final String CHAT_ASSEMBLER_REMOVED = "freezefactory.chat.assembler.removed";
+    public static final String CHAT_ASSEMBLER_HAS_BLUEPRINT = "freezefactory.chat.assembler.has_blueprint";
+    /** args: mode component, missingTypeCount, missingTotalCount. */
+    public static final String CHAT_ASSEMBLER_STATUS = "freezefactory.chat.assembler.status";
+    /** args: mode component. */
+    public static final String CHAT_ASSEMBLER_MODE_CHANGED = "freezefactory.chat.assembler.mode_changed";
+    public static final String CHAT_ASSEMBLER_BUILT_SEALED = "freezefactory.chat.assembler.built_sealed";
+    public static final String CHAT_ASSEMBLER_BUILT_BOXED = "freezefactory.chat.assembler.built_boxed";
+    public static final String CHAT_ASSEMBLER_OUTPUT_TAKEN = "freezefactory.chat.assembler.output_taken";
+    /** args: position component. */
+    public static final String CHAT_ASSEMBLER_BLOCKED = "freezefactory.chat.assembler.blocked";
+
+    // CR-5 commands, rotations & keybinds
+    /** args: requested n, generated count, block entities count. */
+    public static final String CMD_BENCH_SUCCESS_BES = "freezefactory.command.bench.success_bes";
+    /** args: blueprint id, file path. */
+    public static final String CMD_EXPORT_SUCCESS = "freezefactory.command.export.success";
+    /** args: blueprint id. */
+    public static final String CMD_EXPORT_NOT_FOUND = "freezefactory.command.export.not_found";
+    /** args: blueprint id, error message. */
+    public static final String CMD_EXPORT_FAILED = "freezefactory.command.export.failed";
+    /** args: raw export id. */
+    public static final String CMD_EXPORT_INVALID_ID = "freezefactory.command.export.invalid_id";
+
+    public static final String ROTATION_NONE = "freezefactory.rotation.none";
+    public static final String ROTATION_CW_90 = "freezefactory.rotation.clockwise_90";
+    public static final String ROTATION_180 = "freezefactory.rotation.180";
+    public static final String ROTATION_CCW_90 = "freezefactory.rotation.counterclockwise_90";
+
+    public static final String KEY_CATEGORY = "key.categories.freezefactory";
+    public static final String KEY_CATEGORY_MAIN = "key.category.freezefactory.main";
+    public static final String KEY_ROTATE_PREVIEW = "key.freezefactory.rotate_preview";
+
+    // M4 localization parity, tooltips, Jade & rotation feedback
+    public static final String UNKNOWN = "freezefactory.unknown";
+    /** + {@code Direction#getName()} (north/south/east/west/up/down). */
+    public static final String DIRECTION_PREFIX = "freezefactory.direction.";
+    /** args: rotation component. */
+    public static final String CHAT_PREVIEW_ROTATED = "freezefactory.chat.preview.rotated";
+    public static final String TOOLTIP_HOLD_SHIFT = "tooltip.freezefactory.hold_shift";
+    /** args: remaining count. */
+    public static final String TOOLTIP_MORE_ENTRIES = "tooltip.freezefactory.more_entries";
+    /** args: blueprint label. */
+    public static final String TOOLTIP_BLUEPRINT_LABEL = "tooltip.freezefactory.blueprint.label";
+    /** args: rotation component. */
+    public static final String TOOLTIP_BLUEPRINT_ROTATION = "tooltip.freezefactory.blueprint.rotation";
+    public static final String TOOLTIP_BLUEPRINT_ROTATE_HINT = "tooltip.freezefactory.blueprint.rotate_hint";
+    /** args: count, item name. */
+    public static final String TOOLTIP_BLUEPRINT_BOM_ENTRY = "tooltip.freezefactory.blueprint.bom_entry";
+    /** args: recipe summary. */
+    public static final String TOOLTIP_PACKAGED_FACTORY_RECIPE = "tooltip.freezefactory.packaged_factory.recipe";
+    /** args: input buffer stacks, output buffer stacks. */
+    public static final String TOOLTIP_PACKAGED_FACTORY_BUFFERS = "tooltip.freezefactory.packaged_factory.buffers";
+    public static final String TOOLTIP_ASSEMBLER_3 = "tooltip.freezefactory.assembler.3";
+    /** args: blueprint label. */
+    public static final String JADE_ASSEMBLER_BLUEPRINT = "freezefactory.jade.assembler.blueprint";
+    public static final String JADE_ASSEMBLER_OUTPUT_READY = "freezefactory.jade.assembler.output_ready";
+    /** args: preset id. */
+    public static final String JADE_PRESET = "freezefactory.jade.preset";
+    public static final String JADE_UNSEAL_LOCKED = "freezefactory.jade.unseal_locked";
+
     private FFLang() {
     }
 }

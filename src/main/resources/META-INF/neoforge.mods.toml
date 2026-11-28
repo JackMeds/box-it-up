@@ -5,15 +5,17 @@ issueTrackerURL="https://github.com/jackmeds/box-it-up/issues"
 
 [[mods]]
 modId="freezefactory"
-version="0.1.0"
+version="0.2.0"
 displayName="Box It Up (BIU)"
 displayURL="https://github.com/jackmeds/box-it-up"
 logoFile="icon.png"
 authors="jackmeds"
 description='''
-Box It Up (BIU) optimizes factory TPS/MSPT on Minecraft 26.3 NeoForge with two complementary modes:
+Box It Up (BIU) optimizes factory TPS/MSPT on Minecraft 26.3 NeoForge without deleting gameplay:
 1) Zero-config silent auto-takeover for idle and steady-running machines (instant lossless wake on touch);
-2) Manual single-chunk factory sealing behind 6 selectable display styles (Time-Freeze Monochrome, Connected Armored Shell, Energy Barrier, Enchantment Glint, Frosted Crystal, or Minimal) backed by exact dual-window sampling and cumulative black-box execution.
+2) Manual single-chunk factory sealing behind 6 display styles backed by exact dual-window sampling and cumulative black-box execution;
+3) Player Blueprints (imprint, duplicate, 3D ghost match-and-seal), lossless Packaged Factories (4-way rotated holographic preview & deploy), and smart-BOM Factory Assemblers with Tier 1-3 anti-exploit protection;
+4) Hot-reloaded datapack multiblocks, deterministic MultiRecipeExecutor, extensible ResourceChannelRegistry SPI, /biu blueprint export, and isolated KubeJS integration.
 '''
 
 [[mixins]]

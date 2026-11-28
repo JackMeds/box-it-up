@@ -3,6 +3,7 @@ package dev.jackmeds.freezefactory.server;
 import dev.jackmeds.freezefactory.api.RejectDiagnostic;
 import dev.jackmeds.freezefactory.api.RejectReason;
 import dev.jackmeds.freezefactory.api.SealBox;
+import dev.jackmeds.freezefactory.core.AssemblerBlockEntity;
 import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -70,6 +71,7 @@ final class BoundaryAudit {
         // ① outer neighbour exposes an item / fluid / energy capability (or Container BE) on the face toward the box,
         //    and inner has a BE
         if (innerHasBlockEntity
+                && !(level.getBlockEntity(outer) instanceof AssemblerBlockEntity)
                 && (level.getCapability(Capabilities.Item.BLOCK, outer, towardBox) != null
                 || level.getCapability(Capabilities.Fluid.BLOCK, outer, towardBox) != null
                 || level.getCapability(Capabilities.Energy.BLOCK, outer, towardBox) != null

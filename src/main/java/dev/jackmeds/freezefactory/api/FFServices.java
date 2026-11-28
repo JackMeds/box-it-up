@@ -102,6 +102,8 @@ public final class FFServices {
     private static volatile SealControl control;
     private static volatile SamplingService sampling;
     private static volatile BlackBoxExecutor.Factory executorFactory;
+    private static volatile MultiblockService multiblocks;
+    private static volatile MultiRecipeExecutor.Factory multiExecutorFactory;
 
     private FFServices() {
     }
@@ -130,6 +132,14 @@ public final class FFServices {
         return Optional.ofNullable(executorFactory);
     }
 
+    public static Optional<MultiblockService> multiblocks() {
+        return Optional.ofNullable(multiblocks);
+    }
+
+    public static Optional<MultiRecipeExecutor.Factory> multiExecutorFactory() {
+        return Optional.ofNullable(multiExecutorFactory);
+    }
+
     public static void registerQuery(SealQuery impl) {
         query = Objects.requireNonNull(impl, "query");
     }
@@ -154,6 +164,14 @@ public final class FFServices {
         executorFactory = Objects.requireNonNull(impl, "executorFactory");
     }
 
+    public static void registerMultiblocks(MultiblockService impl) {
+        multiblocks = Objects.requireNonNull(impl, "multiblocks");
+    }
+
+    public static void registerMultiExecutorFactory(MultiRecipeExecutor.Factory impl) {
+        multiExecutorFactory = Objects.requireNonNull(impl, "multiExecutorFactory");
+    }
+
     /** Restores the initial state (defaults for query/throughput, nothing else registered). For tests. */
     public static void resetToDefaults() {
         query = DEFAULT_QUERY;
@@ -162,5 +180,7 @@ public final class FFServices {
         control = null;
         sampling = null;
         executorFactory = null;
+        multiblocks = null;
+        multiExecutorFactory = null;
     }
 }

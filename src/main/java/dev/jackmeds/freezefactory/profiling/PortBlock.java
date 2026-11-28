@@ -97,7 +97,9 @@ public class PortBlock extends Block implements EntityBlock {
             Direction next = dirs[(current.ordinal() + 1) % dirs.length];
             level.setBlock(pos, state.setValue(FACING, next), Block.UPDATE_ALL);
             level.invalidateCapabilities(pos);
-            player.sendOverlayMessage(Component.translatable(FFLang.PORT_FACING, next.getName()));
+            player.sendOverlayMessage(Component.translatable(
+                    FFLang.PORT_FACING,
+                    Component.translatable(FFLang.DIRECTION_PREFIX + next.getName())));
             if (level instanceof ServerLevel serverLevel) {
                 serverLevel.playSound(null, pos, SoundEvents.ITEM_FRAME_ROTATE_ITEM, SoundSource.BLOCKS, 1.0f, 1.2f);
             }

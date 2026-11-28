@@ -1,0 +1,23 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "freezefactory:item/packaged_factory_filled_side",
+    "side": "freezefactory:item/packaged_factory_filled_side",
+    "top": "freezefactory:item/packaged_factory_filled_top",
+    "bottom": "freezefactory:item/packaged_factory_bottom"
+  },
+  "elements": [
+    {
+      "from": [1, 1, 1],
+      "to": [15, 15, 15],
+      "faces": {
+        "down":  { "uv": [1, 1, 15, 15], "texture": "#bottom" },
+        "up":    { "uv": [1, 1, 15, 15], "texture": "#top" },
+        "north": { "uv": [1, 1, 15, 15], "texture": "#side" },
+        "south": { "uv": [1, 1, 15, 15], "texture": "#side" },
+        "east":  { "uv": [1, 1, 15, 15], "texture": "#side" },
+        "west":  { "uv": [1, 1, 15, 15], "texture": "#side" }
+      }
+    }
+  ]
+}

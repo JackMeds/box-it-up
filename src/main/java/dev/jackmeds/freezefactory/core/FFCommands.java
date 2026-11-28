@@ -2,12 +2,16 @@ package dev.jackmeds.freezefactory.core;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import dev.jackmeds.freezefactory.api.ChunkSealData;
 import dev.jackmeds.freezefactory.api.FFConfig;
 import dev.jackmeds.freezefactory.api.FFLang;
 import dev.jackmeds.freezefactory.api.FFServices;
+import dev.jackmeds.freezefactory.api.MultiblockDefinition;
 import dev.jackmeds.freezefactory.api.SealBox;
 import dev.jackmeds.freezefactory.api.SealControl;
 import dev.jackmeds.freezefactory.api.SealDataAccess;
@@ -16,11 +20,16 @@ import dev.jackmeds.freezefactory.api.SealState;
 import dev.jackmeds.freezefactory.api.SilentQuery;
 import dev.jackmeds.freezefactory.profiling.PortBlock;
 import dev.jackmeds.freezefactory.registry.FFRegistry;
+import dev.jackmeds.freezefactory.server.BlueprintExporter;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -75,6 +84,11 @@ public final class FFCommands {
                 .then(Commands.literal("silent")
                         .then(Commands.literal("status").executes(FFCommands::silentStatus))
                         .then(Commands.literal("wakeall").executes(FFCommands::silentWakeAll)))
+                .then(Commands.literal("blueprint")
+                        .then(Commands.literal("export")
+                                .then(Commands.argument("id", StringArgumentType.greedyString())
+                                        .suggests(FFCommands::suggestExportIds)
+                                        .executes(FFCommands::exportBlueprint))))
                 .then(styleNode);
     }
 
@@ -110,8 +124,7 @@ public final class FFCommands {
             source.sendFailure(Component.translatable(FFLang.CMD_BENCH_FAILED, "0/" + requested));
             return 0;
         }
-        source.sendSuccess(() -> Component.translatable(FFLang.CMD_BENCH_SUCCESS, requested, done)
-                .append(" (" + bes + " block entities)"), true);
+        source.sendSuccess(() -> Component.translatable(FFLang.CMD_BENCH_SUCCESS_BES, requested, done, bes), true);
         return done;
     }
 
@@ -351,5 +364,42 @@ public final class FFCommands {
         source.sendSuccess(() -> Component.translatable(FFLang.CMD_STYLE_APPLIED,
                 Component.translatable(style.translationKey()), total), true);
         return Math.max(1, total);
+    }
+
+    // ------------------------------------------------------------------ blueprint export (CR-5)
+
+    private static CompletableFuture<Suggestions> suggestExportIds(
+            CommandContext<CommandSourceStack> context,
+            SuggestionsBuilder builder) {
+        Set<String> suggestions = new LinkedHashSet<>();
+        suggestions.add("exported_factory");
+        FFServices.multiblocks().ifPresent(service -> service
+                .getAllDefinitions(context.getSource().getServer())
+                .keySet()
+                .forEach(id -> suggestions.add(id.getPath())));
+        return SharedSuggestionProvider.suggest(suggestions, builder);
+    }
+
+    private static int exportBlueprint(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        String rawId = StringArgumentType.getString(context, "id");
+        Optional<String> safeIdOpt = BlueprintExporter.sanitizeExportId(rawId);
+        if (safeIdOpt.isEmpty()) {
+            source.sendFailure(Component.translatable(FFLang.CMD_EXPORT_INVALID_ID, rawId));
+            return 0;
+        }
+        String safeId = safeIdOpt.get();
+        Optional<MultiblockDefinition> defOpt = BlueprintExporter.resolveForExport(source, safeId);
+        if (defOpt.isEmpty()) {
+            source.sendFailure(Component.translatable(FFLang.CMD_EXPORT_NOT_FOUND, safeId));
+            return 0;
+        }
+        BlueprintExporter.ExportResult res = BlueprintExporter.exportToFile(source, safeId, defOpt.get());
+        if (!res.success()) {
+            source.sendFailure(Component.translatable(FFLang.CMD_EXPORT_FAILED, safeId, res.errorMessage()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable(FFLang.CMD_EXPORT_SUCCESS, safeId, res.displayPath()), true);
+        return 1;
     }
 }

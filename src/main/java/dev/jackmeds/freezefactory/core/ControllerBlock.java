@@ -1,10 +1,13 @@
 package dev.jackmeds.freezefactory.core;
 
 import dev.jackmeds.freezefactory.registry.FFRegistry;
+import dev.jackmeds.freezefactory.server.PackagedFactoryService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
@@ -39,6 +42,31 @@ public class ControllerBlock extends Block implements EntityBlock {
             return null;
         }
         return (BlockEntityTicker<T>) (BlockEntityTicker<ControllerBlockEntity>) ControllerBlockEntity::serverTick;
+    }
+
+    @Override
+    protected InteractionResult useItemOn(ItemStack itemStack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hitResult) {
+        if (itemStack.is(FFRegistry.BLUEPRINT.get())) {
+            return InteractionResult.PASS;
+        }
+        if (itemStack.is(FFRegistry.SEAL_WRENCH.get())) {
+            return InteractionResult.PASS;
+        }
+        if (itemStack.is(FFRegistry.PACKAGED_FACTORY.get())) {
+            if (PackagedFactoryItem.isBoxed(itemStack)) {
+                return InteractionResult.PASS;
+            }
+            if (level.isClientSide()) {
+                return InteractionResult.SUCCESS;
+            }
+            if (level instanceof ServerLevel serverLevel
+                    && level.getBlockEntity(pos) instanceof ControllerBlockEntity controller) {
+                return PackagedFactoryService.packSealedBox(serverLevel, controller, player, hand, itemStack);
+            }
+            return InteractionResult.FAIL;
+        }
+        return InteractionResult.TRY_WITH_EMPTY_HAND;
     }
 
     @Override

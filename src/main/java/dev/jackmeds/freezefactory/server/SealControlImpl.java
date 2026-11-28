@@ -40,6 +40,11 @@ public final class SealControlImpl implements SealControl {
         return BoxValidation.validate(level, controllerPos.immutable(), inputPortPos.immutable(), outputPortPos.immutable());
     }
 
+    @Override
+    public Optional<RejectDiagnostic> validateExplicitBox(Level level, SealBox box) {
+        return BoxValidation.validateBox(level, box, box.controllerPos(), box.inputPortPos(), box.outputPortPos());
+    }
+
     // ------------------------------------------------------------------ §2.3
 
     @Override

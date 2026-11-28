@@ -306,6 +306,186 @@ def draw_seal_wrench() -> PixelArtCanvas:
     return c
 
 
+def draw_blueprint(imprinted: bool) -> PixelArtCanvas:
+    c = PixelArtCanvas(16, 16, (0, 0, 0, 0))
+    if not imprinted:
+        # Crisp blank engineering drafting sheet with folded corner & copper clip
+        c.rect(2, 2, 12, 13, "#1C3552")
+        c.frame(2, 2, 12, 13, IRON_MID)
+        c.rect(3, 3, 10, 11, "#24476E")
+        # Faint drafting grid lines
+        for x in (5, 8, 11):
+            for y in range(4, 14):
+                c.px(x, y, "#2E5A8A")
+        for y in (5, 8, 11):
+            for x in range(3, 13):
+                c.px(x, y, "#2E5A8A")
+        # Corner ticks
+        for px, py in ((3, 3), (12, 3), (3, 13), (12, 13)):
+            c.px(px, py, IRON_HIGH)
+        # Folded bottom-right corner
+        c.px(12, 13, "#14273D")
+        c.px(13, 13, (0, 0, 0, 0))
+        c.px(13, 14, (0, 0, 0, 0))
+        c.px(12, 14, IRON_DARK)
+        c.px(11, 13, IRON_LIGHT)
+        # Top copper clip
+        c.rect(6, 1, 4, 2, COPPER_MID)
+        c.rect(7, 1, 2, 1, COPPER_LIGHT)
+    else:
+        # Imprinted deep glacial-blue blueprint with glowing isometric cube & amber seal
+        c.rect(2, 2, 12, 13, "#123A5C")
+        c.frame(2, 2, 12, 13, ICE_SOFT)
+        c.rect(3, 3, 10, 11, "#1D5685")
+        # Isometric cube schematic in center
+        for px, py in ((7, 4), (8, 4), (6, 5), (9, 5), (5, 6), (10, 6), (7, 7), (8, 7)):
+            c.px(px, py, ICE_WHITE)
+        for py in range(7, 11):
+            c.px(5, py, ICE_GLOW)
+            c.px(10, py, ICE_GLOW)
+            c.px(7, py, ICE_WHITE)
+            c.px(8, py, ICE_WHITE)
+        for px, py in ((6, 10), (9, 10), (7, 11), (8, 11)):
+            c.px(px, py, ICE_GLOW)
+        # Circuit trace accents & top copper clip
+        c.px(4, 4, ICE_GLOW)
+        c.px(11, 4, ICE_GLOW)
+        c.rect(6, 1, 4, 2, COPPER_LIGHT)
+        c.rect(7, 1, 2, 1, AMBER_WHITE)
+        # Amber stamp seal in bottom-right
+        c.rect(10, 11, 3, 3, AMBER_DEEP)
+        c.px(11, 12, AMBER_GLOW)
+    return c
+
+
+def draw_packaged_factory_side(filled: bool) -> PixelArtCanvas:
+    c = PixelArtCanvas(16, 16, hex_to_rgba(SLATE_DARK))
+    c.frame(0, 0, 16, 16, IRON_DARK)
+    c.frame(1, 1, 14, 14, IRON_MID)
+    c.rect(2, 2, 12, 12, SLATE_MID)
+    # Recessed horizontal crate slats
+    for y in (4, 7, 10, 13):
+        c.rect(2, y, 12, 1, SLATE_DARK)
+    # Copper corner brackets & rivets
+    for cx, cy in ((0, 0), (14, 0), (0, 14), (14, 14)):
+        c.rect(cx, cy, 2, 2, COPPER_MID)
+        c.px(cx, cy, COPPER_LIGHT)
+    if filled:
+        # Copper cross strapping & glowing cyan containment diamond
+        c.rect(2, 7, 12, 2, COPPER_DARK)
+        c.rect(7, 2, 2, 12, COPPER_DARK)
+        c.rect(5, 5, 6, 6, IRON_DARK)
+        c.rect(6, 6, 4, 4, ICE_SOFT)
+        c.rect(7, 7, 2, 2, ICE_WHITE)
+        for px, py in ((7, 5), (8, 5), (5, 7), (5, 8), (10, 7), (10, 8), (7, 10), (8, 10)):
+            c.px(px, py, ICE_GLOW)
+    return c
+
+
+def draw_packaged_factory_top(filled: bool) -> PixelArtCanvas:
+    c = PixelArtCanvas(16, 16, hex_to_rgba(SLATE_DARK))
+    c.frame(0, 0, 16, 16, IRON_MID)
+    c.frame(1, 1, 14, 14, IRON_DARK)
+    for cx, cy in ((0, 0), (14, 0), (0, 14), (14, 14)):
+        c.rect(cx, cy, 2, 2, COPPER_MID)
+    if not filled:
+        # Open dark recessed crate interior
+        c.rect(3, 3, 10, 10, "#0E1319")
+        c.frame(3, 3, 10, 10, SLATE_LIGHT)
+    else:
+        # Sealed crate lid with copper strapping & glowing core latch
+        c.rect(2, 2, 12, 12, SLATE_MID)
+        c.rect(2, 7, 12, 2, COPPER_MID)
+        c.rect(7, 2, 2, 12, COPPER_MID)
+        c.rect(6, 6, 4, 4, IRON_HIGH)
+        c.rect(7, 7, 2, 2, ICE_GLOW)
+    return c
+
+
+def draw_packaged_factory_bottom() -> PixelArtCanvas:
+    c = PixelArtCanvas(16, 16, hex_to_rgba(SLATE_DARK))
+    c.frame(0, 0, 16, 16, IRON_DARK)
+    c.rect(2, 2, 12, 12, SLATE_MID)
+    for y in (3, 7, 11):
+        c.rect(2, y, 12, 2, IRON_DARK)
+    for cx, cy in ((1, 1), (13, 1), (1, 13), (13, 13)):
+        c.rect(cx, cy, 2, 2, COPPER_MID)
+    return c
+
+
+def draw_assembler_front() -> PixelArtCanvas:
+    c = PixelArtCanvas(16, 16, hex_to_rgba(SLATE_DARK))
+    c.rect(1, 1, 14, 14, SLATE_MID)
+    for px in (0, 13):
+        c.rect(px, 0, 3, 16, IRON_DARK)
+        c.rect(px + 1, 1, 1, 14, IRON_MID)
+    c.rect(0, 0, 16, 2, IRON_MID)
+    c.rect(1, 0, 14, 1, IRON_LIGHT)
+    c.rect(0, 14, 16, 2, IRON_DARK)
+    for cx, cy in ((0, 0), (13, 0), (0, 13), (13, 13)):
+        c.rect(cx, cy, 3, 3, COPPER_DARK)
+        c.rect(cx, cy, 2, 2, COPPER_MID)
+        c.px(cx + 1, cy + 1, COPPER_LIGHT)
+    # Recessed robotic gantry bay
+    c.rect(3, 3, 10, 10, "#0C1219")
+    c.frame(3, 3, 10, 10, IRON_DARK)
+    # Horizontal gantry rail + amber fabrication nozzle
+    c.rect(4, 5, 8, 1, IRON_MID)
+    c.rect(7, 6, 2, 2, COPPER_LIGHT)
+    c.px(7, 8, AMBER_GLOW)
+    c.px(8, 8, AMBER_WHITE)
+    # Holographic cyan blueprint projector bar at bay base
+    c.rect(5, 10, 6, 2, ICE_SOFT)
+    c.rect(6, 10, 4, 1, ICE_GLOW)
+    c.px(7, 10, ICE_WHITE)
+    return c
+
+
+def draw_assembler_side() -> PixelArtCanvas:
+    c = PixelArtCanvas(16, 16, hex_to_rgba(SLATE_DARK))
+    c.rect(1, 1, 14, 14, SLATE_MID)
+    for px in (0, 13):
+        c.rect(px, 0, 3, 16, IRON_DARK)
+        c.rect(px + 1, 1, 1, 14, IRON_MID)
+    c.rect(0, 0, 16, 2, IRON_MID)
+    c.rect(1, 0, 14, 1, IRON_LIGHT)
+    c.rect(0, 14, 16, 2, IRON_DARK)
+    for cx, cy in ((0, 0), (13, 0), (0, 13), (13, 13)):
+        c.rect(cx, cy, 3, 3, COPPER_DARK)
+        c.rect(cx, cy, 2, 2, COPPER_MID)
+        c.px(cx + 1, cy + 1, COPPER_LIGHT)
+    # Recessed inspection slit with cyan/amber status conduits
+    c.rect(4, 4, 8, 8, "#10161E")
+    c.frame(4, 4, 8, 8, SLATE_LIGHT)
+    c.rect(5, 6, 6, 1, ICE_SOFT)
+    c.px(6, 6, ICE_GLOW)
+    c.rect(5, 9, 6, 1, AMBER_DEEP)
+    c.px(9, 9, AMBER_GLOW)
+    return c
+
+
+def draw_assembler_top() -> PixelArtCanvas:
+    c = PixelArtCanvas(16, 16, hex_to_rgba(SLATE_MID))
+    c.rect(0, 0, 16, 16, IRON_DARK)
+    c.rect(1, 1, 14, 14, IRON_MID)
+    c.frame(1, 1, 14, 14, IRON_LIGHT)
+    for cx, cy in ((0, 0), (13, 0), (0, 13), (13, 13)):
+        c.rect(cx, cy, 3, 3, COPPER_DARK)
+        c.px(cx + 1, cy + 1, COPPER_LIGHT)
+    # Recessed projector lens grid & alignment crosshairs
+    c.rect(3, 3, 10, 10, SLATE_DARK)
+    c.rect(4, 4, 8, 8, "#101924")
+    c.rect(7, 4, 2, 8, IRON_DARK)
+    c.rect(4, 7, 8, 2, IRON_DARK)
+    c.rect(6, 6, 4, 4, ICE_SOFT)
+    c.rect(7, 7, 2, 2, ICE_WHITE)
+    return c
+
+
+def draw_assembler_bottom() -> PixelArtCanvas:
+    return draw_controller_bottom()
+
+
 # ---------------------------------------------------------------------------
 # 2. 64x64 Connected Tile Sheets & Effect Textures (4x4 grid of 16x16 tiles)
 # ---------------------------------------------------------------------------
@@ -1080,6 +1260,17 @@ def main():
     draw_port_front(True).save(TEX_BLOCK / "input_port_front.png", SVG_DIR / "input_port_front.svg")
     draw_port_front(False).save(TEX_BLOCK / "output_port_front.png", SVG_DIR / "output_port_front.svg")
     draw_seal_wrench().save(TEX_ITEM / "seal_wrench.png", SVG_DIR / "seal_wrench.svg")
+    draw_blueprint(False).save(TEX_ITEM / "blueprint.png", SVG_DIR / "blueprint.svg")
+    draw_blueprint(True).save(TEX_ITEM / "blueprint_imprinted.png", SVG_DIR / "blueprint_imprinted.svg")
+    draw_packaged_factory_side(False).save(TEX_ITEM / "packaged_factory_side.png", SVG_DIR / "packaged_factory_side.svg")
+    draw_packaged_factory_top(False).save(TEX_ITEM / "packaged_factory_top.png", SVG_DIR / "packaged_factory_top.svg")
+    draw_packaged_factory_bottom().save(TEX_ITEM / "packaged_factory_bottom.png", SVG_DIR / "packaged_factory_bottom.svg")
+    draw_packaged_factory_side(True).save(TEX_ITEM / "packaged_factory_filled_side.png", SVG_DIR / "packaged_factory_filled_side.svg")
+    draw_packaged_factory_top(True).save(TEX_ITEM / "packaged_factory_filled_top.png", SVG_DIR / "packaged_factory_filled_top.svg")
+    draw_assembler_front().save(TEX_BLOCK / "assembler_front.png", SVG_DIR / "assembler_front.svg")
+    draw_assembler_side().save(TEX_BLOCK / "assembler_side.png", SVG_DIR / "assembler_side.svg")
+    draw_assembler_top().save(TEX_BLOCK / "assembler_top.png", SVG_DIR / "assembler_top.svg")
+    draw_assembler_bottom().save(TEX_BLOCK / "assembler_bottom.png", SVG_DIR / "assembler_bottom.svg")
 
     # 2. 64x64 Connected shell & forcefield textures
     draw_armored_ctm().save(TEX_BLOCK / "armored_ctm.png", SVG_DIR / "armored_ctm.svg")
